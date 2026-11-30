@@ -310,4 +310,7 @@ Pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the develo
 
 ## License
 
+Model provider logos in the picker come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT). Each logo belongs to its owner and is shown only to identify who makes a model.
+
+
 [MIT](LICENSE). HiggsArena is not affiliated with Higgsfield; "Higgsfield" is used only to describe the API this project works with.

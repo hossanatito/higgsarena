@@ -2,7 +2,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUp, BookmarkSimple, CaretDown, LockSimple, CircleNotch, FilmSlate, ImageSquare, SlidersHorizontal, Sparkle, SquaresFour, UserFocus, WarningCircle } from "@phosphor-icons/react";
+import { ArrowUp, BookmarkSimple, CaretDown, LockSimple, CircleNotch, SlidersHorizontal, Sparkle, SquaresFour, UserFocus, WarningCircle } from "@phosphor-icons/react";
 import type { Category } from "@/lib/catalog/types";
 import { cn } from "@/lib/cn";
 import { usd } from "@/lib/format";
@@ -17,6 +17,7 @@ import { PresetMenu } from "./preset-menu";
 import { CollectionPicker } from "@/components/collections/collection-picker";
 import type { ClientPreset } from "@/lib/presets/repo";
 import { fillTemplate, templateVariables } from "@/lib/presets/core";
+import { ModelMark } from "./model-mark";
 import { isActive, type BlockReason, type CharacterOption, type ClientGeneration, type KeyOptions, type PublicModel, type Values } from "./types";
 
 type Estimate =
@@ -308,7 +309,6 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
 
   const characterField = mainFields.find((f) => f.kind === "character");
   const mediaFields = mainFields.filter((f) => f.kind !== "character");
-  const TypeIcon = model?.outputType === "video" ? FilmSlate : ImageSquare;
 
   return (
     <div className="flex min-h-[calc(100dvh-57px-var(--demo-h,0px))] lg:h-[calc(100dvh-var(--demo-h,0px))] lg:min-h-0">
@@ -476,7 +476,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
               )}
               {model && (
                 <button type="button" onClick={() => setPickerOpen(true)} className="chip shrink-0" aria-label={`Model: ${model.name}. Change model`}>
-                  <TypeIcon size={16} className="shrink-0 text-accent-text" aria-hidden />
+                  <ModelMark m={model} size={16} />
                   <span className="max-w-[180px] truncate">{model.family}</span>
                   <CaretDown size={12} className="shrink-0 text-fg-subtle" aria-hidden />
                 </button>

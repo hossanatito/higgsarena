@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
 import { ArrowSquareOut, Star } from "@phosphor-icons/react";
+import { ModelMark } from "@/components/studio/model-mark";
 import { Badge, Input, Table, Td, Th } from "@/components/ui";
 import { Switch } from "@/components/studio/fields";
 import { CATEGORY_LABELS, type Category } from "@/lib/catalog/types";
@@ -45,6 +46,9 @@ export function ModelTable({ rows: initial }: { rows: Row[] }) {
           {list.map((r) => (
             <tr key={r.slug}>
               <Td>
+                <div className="flex items-start gap-3">
+                  <span aria-hidden className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-fg-muted"><ModelMark m={{ ...r, family: r.name }} size={16} /></span>
+                  <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{r.name}</span>
                   {r.docsUrl && <a href={r.docsUrl} target="_blank" rel="noopener noreferrer" aria-label={`${r.name} docs`} className="text-fg-subtle hover:text-fg"><ArrowSquareOut size={14} aria-hidden /></a>}
@@ -54,6 +58,8 @@ export function ModelTable({ rows: initial }: { rows: Row[] }) {
                   {!r.verified && <Badge tone="warn">schema unverified</Badge>}
                   {r.isCustom && <Badge tone="info">custom</Badge>}
                   {r.userEdited && !r.isCustom && <Badge>edited</Badge>}
+                </div>
+                  </div>
                 </div>
               </Td>
               <Td className="text-fg-muted">{CATEGORY_LABELS[r.category]}</Td>

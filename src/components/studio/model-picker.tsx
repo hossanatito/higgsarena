@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { FilmSlate, ImageSquare, MagnifyingGlass, PaintBrush, PersonSimpleRun, Star, UserFocus } from "@phosphor-icons/react";
+import { MagnifyingGlass, Star } from "@phosphor-icons/react";
+import { ModelMark } from "./model-mark";
 import { CATEGORY_LABELS, type Category } from "@/lib/catalog/types";
 import { cn } from "@/lib/cn";
 import type { PublicModel } from "./types";
@@ -48,14 +49,11 @@ export function workflowLabel(m: Pick<PublicModel, "workflow" | "mode">): string
   return `${m.workflow}, ${mode.toLowerCase()}`;
 }
 
-const GLYPH = { image: ImageSquare, edit: PaintBrush, video: FilmSlate, motion: PersonSimpleRun, character: UserFocus } as const;
-
-/** Category glyph instead of two-letter initials. */
+/** The maker's logo on a neutral tile; the selected row gets an accent ring. */
 function ModelGlyph({ m, on }: { m: PublicModel; on: boolean }) {
-  const Icon = GLYPH[m.category as keyof typeof GLYPH] ?? ImageSquare;
   return (
-    <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-[10px] transition-colors", on ? "bg-accent text-accent-fg" : "bg-surface-2 text-fg-muted group-hover:text-fg")}>
-      <Icon size={18} weight={on ? "fill" : "regular"} />
+    <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-fg-muted transition-[box-shadow,background-color] group-hover:text-fg", on && "bg-surface-3 text-fg ring-1 ring-accent-text")}>
+      <ModelMark m={m} size={18} />
     </span>
   );
 }
