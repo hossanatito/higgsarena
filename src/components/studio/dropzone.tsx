@@ -14,7 +14,7 @@ const kindOf = (k: string): "image" | "video" | "audio" => (k.startsWith("video"
  * Drag and drop on desktop, tap to pick on mobile (camera roll and files).
  * Value is a URL (single) or URL[] (multiple).
  */
-export function Dropzone({ id, kind, label, value, onChange, maxItems, maxMb, keySource, required, compact }: { id: string; kind: string; label: string; value: unknown; onChange: (v: unknown) => void; maxItems?: number; maxMb: number; keySource?: "org" | "personal"; required?: boolean; compact?: boolean }) {
+export function Dropzone({ id, kind, label, value, onChange, maxItems, maxMb, keySource, required, compact, tags }: { id: string; kind: string; label: string; value: unknown; onChange: (v: unknown) => void; maxItems?: number; maxMb: number; keySource?: "org" | "personal"; required?: boolean; compact?: boolean; tags?: string[] }) {
   const multiple = kind.endsWith("s");
   const media = kindOf(kind);
   const input = useRef<HTMLInputElement>(null);
@@ -76,8 +76,9 @@ export function Dropzone({ id, kind, label, value, onChange, maxItems, maxMb, ke
         {multiple && <span className="ml-1 font-normal text-fg-subtle">{urls.length}/{limit}</span>}
       </span>
       <div className="flex flex-wrap gap-2" onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}>
-        {urls.map((u) => (
+        {urls.map((u, i) => (
           <div key={u} className={cn("group relative overflow-hidden rounded-[10px] border border-border bg-surface-2", tile)}>
+            {tags?.[i] && <span className="mono pointer-events-none absolute bottom-1 left-1 z-10 rounded-[6px] bg-black/70 px-1.5 py-px text-[10px] text-white backdrop-blur-sm" title={`Type ${tags[i]} in the prompt to refer to this`}>{tags[i]}</span>}
             {media === "image" ? <img src={u} alt="" className="h-full w-full object-cover" /> : media === "video" ? <video src={u} muted playsInline className="h-full w-full object-cover" /> : <div className="grid h-full w-full place-items-center text-fg-muted"><SpeakerHigh size={22} aria-hidden /></div>}
             <button type="button" onClick={() => remove(u)} aria-label="Remove file" className="absolute top-1 right-1 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white">
               <X size={14} aria-hidden />

@@ -13,6 +13,8 @@ import { carryValues, defaultValues, FieldInput, settingsSummary } from "./field
 import { JobCard } from "./job-card";
 import { DropRegistry, frameRank, mediaOfKind, planDrop, type DropTarget } from "./drop-routing";
 import { uploadFile } from "./upload";
+import { RefMenu, type RefMenuItem } from "./ref-menu";
+import { missingTags, refSlots, type RefKind } from "@/lib/prompt-refs";
 import { CategoryTabs, ModelList } from "./model-picker";
 import { SettingsPanel } from "./settings-panel";
 import { PresetMenu } from "./preset-menu";
@@ -171,6 +173,84 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
     }
   };
   const hasFiles = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
+
+  /* ---------------- @-tags: reference attached media in the prompt ---------------- */
+  const slots = model ? refSlots(model.fields, values) : [];
+  const slotTags = new Map<string, string[]>();
+  for (const sl of slots) slotTags.set(sl.field, [...(slotTags.get(sl.field) ?? []), sl.tag]);
+  const missingRefTags = model ? missingTags([String(values.prompt ?? "")], slots) : [];
+  const [mention, setMention] = useState<{ start: number; query: string; at: number } | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
+
+  const detectMention = (el: HTMLTextAreaElement) => {
+    if (lockedPrompt) return setMention(null);
+    const caret = el.selectionStart ?? 0;
+    const m = /(^|\s)@([a-z0-9]{0,12})$/i.exec(el.value.slice(0, caret));
+    setMention(m ? { start: caret - m[2]!.length - 1, query: m[2]!.toLowerCase(), at: Date.now() } : null);
+    setMentionIndex(0);
+  };
+
+  const roomFor = (kind: RefKind, vals: Values) =>
+    dropFields.find((f) => {
+      if (mediaOfKind(f.kind) !== kind) return false;
+      const v = vals[f.name];
+      const n = Array.isArray(v) ? v.length : v ? 1 : 0;
+      return n < (f.kind.endsWith("s") ? (f.maxItems ?? 10) : 1);
+    });
+
+  const mentionItems: RefMenuItem[] = (() => {
+    if (!mention || !model) return [];
+    const q = mention.query;
+    const attached: RefMenuItem[] = slots
+      .filter((sl) => !q || sl.tag.slice(1).startsWith(q) || sl.label.toLowerCase().includes(q) || sl.kind.startsWith(q))
+      .map((sl) => ({ key: `a-${sl.tag}`, section: "attached", kind: sl.kind, tag: sl.tag, title: sl.label, sub: sl.kind === "image" ? "Attached image" : sl.kind === "video" ? "Attached video" : "Attached audio", thumb: sl.url }));
+    const taken = new Set(slots.map((sl) => sl.url));
+    const recent: RefMenuItem[] = [];
+    for (const g of feed) {
+      if (recent.length >= 6) break;
+      if (g.status !== "completed" || (!g.mirrored && g.expiresAt && new Date(g.expiresAt).getTime() < mention.at)) continue;
+      const o = g.outputs.find((x) => x.kind === "image" || x.kind === "video");
+      if (!o || taken.has(o.url)) continue;
+      const kind = o.kind as RefKind;
+      if (!roomFor(kind, values)) continue;
+      const hay = `${kind} ${g.prompt ?? ""} ${g.modelName}`.toLowerCase();
+      if (q && !hay.includes(q)) continue;
+      recent.push({ key: `r-${g.id}`, section: "recent", kind, title: g.prompt?.slice(0, 80) || g.modelName, sub: `${g.modelName.split(" · ")[0]} · adds to ${roomFor(kind, values)!.label}`, thumb: o.displayUrl, url: o.url });
+    }
+    return [...attached, ...recent];
+  })();
+  const mentionOpen = !!mention && !!model && !!promptField;
+
+  const insertTag = (tag: string) => {
+    const el = promptRef.current;
+    if (!el || !mention) return;
+    const text = String(values.prompt ?? "");
+    const caret = el.selectionStart ?? text.length;
+    const before = text.slice(0, mention.start);
+    const after = text.slice(caret).replace(/^\s*/, "");
+    const next = `${before}${tag} ${after}`;
+    setValue("prompt", next.slice(0, promptField?.maxLength ?? next.length));
+    if (templateVars.length) setPromptDetached(true);
+    setMention(null);
+    const pos = before.length + tag.length + 1;
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(pos, pos);
+    });
+  };
+
+  const pickMention = (item: RefMenuItem) => {
+    if (item.tag) return insertTag(item.tag);
+    // A recent result: attach it to the next free slot of its type, then tag it.
+    const url = item.url;
+    const field = roomFor(item.kind, values);
+    if (!url || !field || !model) return;
+    const cur = values[field.name];
+    const nextVal = field.kind.endsWith("s") ? [...(Array.isArray(cur) ? cur : []), url] : url;
+    const tag = refSlots(model.fields, { ...values, [field.name]: nextVal }).find((sl) => sl.url === url)?.tag;
+    setValue(field.name, nextVal);
+    if (tag) insertTag(tag);
+  };
   const dropHint = dropFields.length
     ? `Adds to ${[...new Set(dropFields.map((f) => f.label))].slice(0, 3).join(", ")}`
     : `${model?.family ?? "This model"} doesn't take reference media`;
@@ -385,7 +465,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
 
   const blockedNow = blocked ?? (shownEstimate.state === "blocked" ? { reason: shownEstimate.reason, usd: shownEstimate.usd, overridable: shownEstimate.overridable } : null);
   const summary = model ? settingsSummary(model.fields, values) : "";
-  const canGenerate = !!model && !submitting && !(promptField?.required && !String(values.prompt ?? "").trim()) && !(lockedPrompt && missingVars.length > 0);
+  const canGenerate = !!model && !submitting && !(promptField?.required && !String(values.prompt ?? "").trim()) && !(lockedPrompt && missingVars.length > 0) && missingRefTags.length === 0;
 
   const characterField = mainFields.find((f) => f.kind === "character");
   const mediaFields = mainFields.filter((f) => f.kind !== "character").sort((a, b) => frameRank(a.name) - frameRank(b.name));
@@ -462,6 +542,15 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
               addReferenceFiles([...e.dataTransfer.files]);
             }}
           >
+            {mentionOpen && (
+              <RefMenu
+                items={mentionItems}
+                active={Math.min(mentionIndex, Math.max(0, mentionItems.length - 1))}
+                onPick={pickMention}
+                onHover={setMentionIndex}
+                empty={dropFields.length || slots.length ? (mention?.query ? `Nothing matches @${mention.query}.` : "Add an image or video first, or drop one on the prompt.") : `${model?.family ?? "This model"} doesn't take reference media.`}
+              />
+            )}
             <AnimatePresence>
               {dragging && (
                 <motion.div
@@ -541,7 +630,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
                 {mediaFields.map((f) => (
                   <div key={f.name} className={cn("relative shrink-0", locked.has(f.name) && "pointer-events-none opacity-60")} aria-disabled={locked.has(f.name) || undefined}>
                     {locked.has(f.name) && <LockSimple size={12} className="absolute top-0 right-0 text-accent-text" aria-label="Locked by preset" />}
-                    <FieldInput field={f} value={values[f.name]} onChange={(v) => setValue(f.name, v)} error={fieldErrors[f.name]} characters={characters} maxMb={maxUploadMb} keySource={keySource} modelSlug={model.slug} compact />
+                    <FieldInput field={f} value={values[f.name]} onChange={(v) => setValue(f.name, v)} error={fieldErrors[f.name]} characters={characters} maxMb={maxUploadMb} keySource={keySource} modelSlug={model.slug} compact tags={slotTags.get(f.name)} />
                   </div>
                 ))}
               </div>
@@ -566,14 +655,22 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
                   id="prompt"
                   rows={2}
                   maxLength={promptField.maxLength}
-                  placeholder={model.outputType === "video" ? "Describe the shot, the motion and the mood" : "Describe what you want to see"}
+                  placeholder={`${model.outputType === "video" ? "Describe the shot, the motion and the mood" : "Describe what you want to see"}${dropFields.length ? ". Type @ to reference media" : ""}`}
                   value={(values.prompt as string) ?? ""}
                   readOnly={lockedPrompt}
                   onChange={(e) => {
                     if (lockedPrompt) return;
                     if (templateVars.length) setPromptDetached(true);
                     setValue("prompt", e.target.value);
+                    detectMention(e.target);
                   }}
+                  onSelect={(e) => mention && detectMention(e.currentTarget)}
+                  onBlur={() => setMention(null)}
+                  role="combobox"
+                  aria-expanded={mentionOpen}
+                  aria-controls={mentionOpen ? "ref-menu" : undefined}
+                  aria-autocomplete="list"
+                  aria-activedescendant={mentionOpen && mentionItems.length ? `ref-opt-${Math.min(mentionIndex, mentionItems.length - 1)}` : undefined}
                   onPaste={(e) => {
                     const files = [...e.clipboardData.files];
                     if (!files.length) return;
@@ -581,6 +678,23 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
                     addReferenceFiles(files);
                   }}
                   onKeyDown={(e) => {
+                    if (mentionOpen) {
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        setMention(null);
+                        return;
+                      }
+                      if (mentionItems.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+                        e.preventDefault();
+                        setMentionIndex((i) => (i + (e.key === "ArrowDown" ? 1 : mentionItems.length - 1)) % mentionItems.length);
+                        return;
+                      }
+                      if (mentionItems.length && (e.key === "Enter" || e.key === "Tab") && !e.metaKey && !e.ctrlKey) {
+                        e.preventDefault();
+                        pickMention(mentionItems[Math.min(mentionIndex, mentionItems.length - 1)]!);
+                        return;
+                      }
+                    }
                     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && canGenerate) {
                       e.preventDefault();
                       void generate();
@@ -592,6 +706,11 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
                 />
                 {lockedPrompt && <p className="flex items-center gap-1.5 pb-1 text-[12px] text-fg-subtle"><LockSimple size={12} aria-hidden /> The prompt comes from the {activePreset!.name} preset. Fill in the fields above.</p>}
                 {fieldErrors.prompt && <p role="alert" className="pb-1 text-[13px] text-danger">{fieldErrors.prompt}</p>}
+                {missingRefTags.length > 0 && (
+                  <p role="alert" className="pb-1 text-[13px] text-warn">
+                    {missingRefTags.join(", ")} {missingRefTags.length === 1 ? "isn't" : "aren't"} attached. Add the media or remove the tag.
+                  </p>
+                )}
                 {dropNote && (
                   <p role={dropNote.tone === "error" ? "alert" : "status"} className={cn("flex items-center gap-1.5 pb-1 text-[13px]", dropNote.tone === "error" ? "text-danger" : "text-fg-subtle")}>
                     {bgUploads > 0 && <CircleNotch size={13} className="animate-spin" aria-hidden />}

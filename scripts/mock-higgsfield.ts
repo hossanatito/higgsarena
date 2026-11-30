@@ -221,6 +221,7 @@ createServer(async (req, res) => {
     }
     const id = crypto.randomUUID();
     jobs.set(id, { id, endpoint, params: body, created: Date.now(), webhook: url.searchParams.get("hf_webhook") ?? undefined });
+    console.log(`[mock] submit ${endpoint} prompt=${JSON.stringify(String(body.prompt ?? "").slice(0, 160))}`);
     if (typeof key === "string") byIdempotency.set(key, id);
     return send(res, 200, { status: "queued", request_id: id, status_url: `${BASE}/requests/${id}/status`, cancel_url: `${BASE}/requests/${id}/cancel`, expires_after: Number(req.headers["hf-expires-after"] ?? 604800) });
   }

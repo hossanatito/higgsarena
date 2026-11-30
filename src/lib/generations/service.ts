@@ -27,6 +27,7 @@ import { templates } from "@/lib/email/templates";
 import { afterFinish } from "./after-finish";
 import { usablePreset } from "@/lib/presets/repo";
 import { applyPresetLocks, missingVariables, promptLocked } from "@/lib/presets/core";
+import { missingTags, promptTexts, refSlots, wireParams } from "@/lib/prompt-refs";
 
 export type Generation = typeof generation.$inferSelect;
 export type KeySource = "org" | "personal";
@@ -102,6 +103,12 @@ export async function prepareGeneration(
     return { ok: false, kind: "invalid", errors: validated.errors, message: Object.values(validated.errors)[0] ?? "Check the highlighted fields." };
   }
   const params = validated.params;
+  // @image1-style tags must point at attached media.
+  const missing = missingTags(promptTexts(params), refSlots(model.fields, params));
+  if (missing.length) {
+    const msg = `${missing.join(", ")} ${missing.length === 1 ? "isn't" : "aren't"} attached. Add the media or remove the tag.`;
+    return { ok: false, kind: "invalid", errors: { prompt: msg }, message: msg };
+  }
   const eff = await effectiveFor(ctx);
   const usage = await usageFor(ctx);
   const restricted = checkRestrictions(eff, { modelSlug: model.slug, modelName: model.family, outputType: model.outputType, params }, usage);
@@ -114,7 +121,7 @@ export async function prepareGeneration(
   let costUnknown = false;
   if (!opts.skipEstimate) {
     try {
-      estimateUsd = Number(await clientFor(cred.row).estimate(model.endpoint, params));
+      estimateUsd = Number(await clientFor(cred.row).estimate(model.endpoint, wireParams(model.endpoint, params)));
     } catch (e) {
       if (e instanceof HiggsfieldError && (e.code === "bad_request" || e.code === "validation")) {
         return { ok: false, kind: "invalid", errors: {}, message: e.message };
@@ -196,7 +203,7 @@ export async function sendToHiggsfield(row: Generation, cred: CredentialRow, mod
   const webhookUrl = await webhookUrlFor(ctx, cred);
   try {
     const res = await submitSemaphore(ctx.org.settings.submitConcurrency).run(() =>
-      client.submit(model.endpoint, row.params, {
+      client.submit(model.endpoint, wireParams(model.endpoint, row.params), {
         idempotencyKey: row.idempotencyKey,
         webhookUrl,
         expiresAfterSeconds: ctx.org.settings.retentionSeconds ?? undefined,

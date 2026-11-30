@@ -49,6 +49,7 @@ export default async function DocsPage() {
               <li>Open <strong>Studio</strong> and pick a tool: Image, Edit, Video or Motion.</li>
               <li>Choose a model. Featured models are listed first; use search to find the rest.</li>
               <li>Write a prompt, add any media the model needs, and adjust <strong>Settings</strong> (aspect ratio, resolution, duration…). You can drag images or videos straight onto the prompt box, or paste them into it: each file goes to the next empty reference slot of the right type, first frame before last frame.</li>
+              <li>Type <strong>@</strong> in the prompt to refer to your references: <code>@image1</code>, <code>@image2</code>, <code>@video1</code> and so on, numbered per type in the order the slots appear (each tile shows its tag). The list also offers your recent results, which are attached when you pick one. HiggsArena rewrites the tags into the form each model expects when the job is sent, and the prompt in your Library keeps the tags.</li>
               <li>Check the cost estimate beside <strong>Generate</strong>, then press it (or ⌘/Ctrl + Enter).</li>
               <li>Watch the job card in the feed. Finished results also appear in your <strong>Library</strong>. Use <strong>Remix</strong> to reopen any result with the exact same model and settings.</li>
             </ol>

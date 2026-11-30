@@ -13,7 +13,7 @@ Clone it, add a Higgsfield API key, and your team gets a polished studio for ima
 ## Features
 
 - **All 84 Higgsfield workflows** (17 image, 67 video) from a model catalog generated from the Higgsfield docs. A new model is a catalog update, not a code change.
-- **Studio**: tool switcher (Image, Edit, Video, Motion, Characters), forms built from each model's schema, drag-and-drop or camera-roll uploads, live cost estimate, live job feed, cancel while queued, remix any result.
+- **Studio**: tool switcher (Image, Edit, Video, Motion, Characters), forms built from each model's schema, drag-and-drop or camera-roll uploads, live cost estimate, live job feed, cancel while queued, remix any result. Drag or paste reference media onto the prompt, and type `@` to tag it (`@image1`, `@video1`); tags are rewritten for each model when sent (Cinema Studio gets its documented `<<<image_1>>>` tokens).
 - **Library**: masonry grid with filters, full-screen viewer, favourites, expiry badges, delete (also deletes on Higgsfield), org-wide view for admins.
 - **Characters**: train Soul ID characters from 1–100 photos and use them in SOUL models.
 - **Presets**: saved starting points with a `{{variable}}` prompt template. Admins can lock fields to keep work on brand and limit presets to teams; the server enforces the locks.
