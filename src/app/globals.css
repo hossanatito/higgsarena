@@ -577,3 +577,9 @@ summary::before {
   opacity: 0.6;
 }
 details[open] > summary::before { transform: rotate(45deg); }
+
+/* Composer while files are dragged over it. */
+.composer.composer-drop {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), 0 24px 64px -12px rgb(0 0 0 / 0.55);
+}

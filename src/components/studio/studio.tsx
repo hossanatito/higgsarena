@@ -2,7 +2,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUp, BookmarkSimple, CaretDown, LockSimple, CircleNotch, SlidersHorizontal, Sparkle, SquaresFour, UserFocus, WarningCircle } from "@phosphor-icons/react";
+import { ArrowUp, BookmarkSimple, FileArrowUp, CaretDown, LockSimple, CircleNotch, SlidersHorizontal, Sparkle, SquaresFour, UserFocus, WarningCircle } from "@phosphor-icons/react";
 import type { Category } from "@/lib/catalog/types";
 import { cn } from "@/lib/cn";
 import { usd } from "@/lib/format";
@@ -11,6 +11,8 @@ import { Dialog } from "@/components/dialog";
 import { Viewer } from "@/components/library/viewer";
 import { carryValues, defaultValues, FieldInput, settingsSummary } from "./fields";
 import { JobCard } from "./job-card";
+import { DropRegistry, mediaOfKind, planDrop, type DropTarget } from "./drop-routing";
+import { uploadFile } from "./upload";
 import { CategoryTabs, ModelList } from "./model-picker";
 import { SettingsPanel } from "./settings-panel";
 import { PresetMenu } from "./preset-menu";
@@ -94,6 +96,84 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
   const locked = useMemo(() => new Set(activePreset?.lockedFields ?? []), [activePreset]);
   const templateVars = activePreset && !promptDetached ? templateVariables(activePreset.promptTemplate) : [];
   const lockedPrompt = !!activePreset && locked.has("prompt");
+
+  /* ---------------- Drag and drop (and paste) reference media ---------------- */
+  // Every media field the model takes, composer fields first, then the settings panel.
+  const dropFields = (model?.fields ?? [])
+    .filter((f) => mediaOfKind(f.kind) && !locked.has(f.name))
+    .sort((a, b) => ["main", "settings", "advanced"].indexOf(a.group) - ["main", "settings", "advanced"].indexOf(b.group));
+  const dropTargets = useRef(new Map<string, DropTarget>());
+  const dropRegistry = useMemo(
+    () => ({
+      register: (id: string, t: DropTarget) => {
+        dropTargets.current.set(id, t);
+        return () => {
+          if (dropTargets.current.get(id) === t) dropTargets.current.delete(id);
+        };
+      },
+    }),
+    [],
+  );
+  const dragDepth = useRef(0);
+  const [dragging, setDragging] = useState(false);
+  const [dropNote, setDropNote] = useState<{ tone: "info" | "error"; text: string } | null>(null);
+  const [bgUploads, setBgUploads] = useState(0);
+  useEffect(() => {
+    if (!dropNote || dropNote.tone === "info") return;
+    const t = setTimeout(() => setDropNote(null), 7000);
+    return () => clearTimeout(t);
+  }, [dropNote]);
+  // A file dropped just outside the composer shouldn't navigate away from the studio.
+  useEffect(() => {
+    const stop = (e: globalThis.DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    };
+    window.addEventListener("dragover", stop);
+    window.addEventListener("drop", stop);
+    return () => {
+      window.removeEventListener("dragover", stop);
+      window.removeEventListener("drop", stop);
+    };
+  }, []);
+
+  const addReferenceFiles = (files: File[]) => {
+    if (!model || !files.length) return;
+    const used = Object.fromEntries(dropFields.map((f) => {
+      const v = values[f.name];
+      return [f.name, Array.isArray(v) ? v.length : v ? 1 : 0];
+    }));
+    const plan = planDrop(files, dropFields.map((f) => ({ name: f.name, label: f.label, kind: f.kind, maxItems: f.maxItems })), used, model.family);
+    if (plan.problems.length) setDropNote({ tone: "error", text: plan.problems.join(" ") });
+    else setDropNote(null);
+    for (const { field, files: list } of plan.assign) {
+      const onScreen = dropTargets.current.get(`f-${field.name}`);
+      if (onScreen) {
+        void onScreen.add(list);
+        continue;
+      }
+      // The field lives in the closed settings panel: upload here and fill it in.
+      const multiple = field.kind.endsWith("s");
+      setBgUploads((n) => n + list.length);
+      setDropNote({ tone: "info", text: `Uploading to ${field.label}…` });
+      void Promise.allSettled(list.map((f) => uploadFile(f, { maxMb: maxUploadMb, keySource }))).then((results) => {
+        setBgUploads((n) => n - list.length);
+        const urls = results.flatMap((r) => (r.status === "fulfilled" ? [r.value.publicUrl] : []));
+        const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+        if (urls.length) {
+          setValues((prev) => {
+            const cur = prev[field.name];
+            const limit = multiple ? (field.maxItems ?? 10) : 1;
+            return { ...prev, [field.name]: multiple ? [...(Array.isArray(cur) ? cur : []), ...urls].slice(0, limit) : urls[0] };
+          });
+        }
+        setDropNote(failed ? { tone: "error", text: failed.reason instanceof Error ? failed.reason.message : "Upload failed." } : { tone: "info", text: `Added to ${field.label} in Settings.` });
+      });
+    }
+  };
+  const hasFiles = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
+  const dropHint = dropFields.length
+    ? `Adds to ${[...new Set(dropFields.map((f) => f.label))].slice(0, 3).join(", ")}`
+    : `${model?.family ?? "This model"} doesn't take reference media`;
   const missingVars = templateVars.filter((v) => !presetVars[v]?.trim());
   const modelNames = useMemo(() => new Map(models.map((m) => [m.slug, m.name])), [models]);
 
@@ -348,6 +428,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
 
         {/* Composer: docked on desktop, a bottom sheet above the tab bar on phones */}
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-30 px-2 pb-2 lg:absolute lg:bottom-0 lg:px-6 lg:pb-6">
+          <DropRegistry.Provider value={dropRegistry}>
           <motion.form
             layout={!reduce}
             transition={{ type: "spring", stiffness: 380, damping: 36 }}
@@ -355,9 +436,51 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
               e.preventDefault();
               if (canGenerate) void generate();
             }}
-            className="composer pointer-events-auto mx-auto max-w-[880px]"
+            className={cn("composer pointer-events-auto mx-auto max-w-[880px]", dragging && "composer-drop")}
             aria-label="Composer"
+            onDragEnter={(e) => {
+              if (!hasFiles(e)) return;
+              e.preventDefault();
+              dragDepth.current++;
+              setDragging(true);
+            }}
+            onDragOver={(e) => {
+              if (!hasFiles(e)) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = dropFields.length ? "copy" : "none";
+            }}
+            onDragLeave={(e) => {
+              if (!hasFiles(e)) return;
+              dragDepth.current = Math.max(0, dragDepth.current - 1);
+              if (dragDepth.current === 0) setDragging(false);
+            }}
+            onDrop={(e) => {
+              if (!hasFiles(e)) return;
+              e.preventDefault();
+              dragDepth.current = 0;
+              setDragging(false);
+              addReferenceFiles([...e.dataTransfer.files]);
+            }}
           >
+            <AnimatePresence>
+              {dragging && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.12 }}
+                  className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-[16px] bg-bg-elevated/85 backdrop-blur-sm"
+                >
+                  <div className="flex flex-col items-center gap-2 px-6 text-center">
+                    <span className={cn("grid h-11 w-11 place-items-center rounded-full", dropFields.length ? "bg-accent-soft text-accent-text" : "bg-surface-2 text-fg-subtle")}>
+                      <FileArrowUp size={22} aria-hidden />
+                    </span>
+                    <p className="text-[15px] font-semibold">{dropFields.length ? "Drop to add as reference" : "Can't use files here"}</p>
+                    <p className="max-w-sm text-[13px] text-fg-muted">{dropHint}</p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
             <PresetMenu
               open={presetMenuOpen}
               onClose={() => setPresetMenuOpen(false)}
@@ -451,6 +574,12 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
                     if (templateVars.length) setPromptDetached(true);
                     setValue("prompt", e.target.value);
                   }}
+                  onPaste={(e) => {
+                    const files = [...e.clipboardData.files];
+                    if (!files.length) return;
+                    e.preventDefault();
+                    addReferenceFiles(files);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && canGenerate) {
                       e.preventDefault();
@@ -463,6 +592,12 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
                 />
                 {lockedPrompt && <p className="flex items-center gap-1.5 pb-1 text-[12px] text-fg-subtle"><LockSimple size={12} aria-hidden /> The prompt comes from the {activePreset!.name} preset. Fill in the fields above.</p>}
                 {fieldErrors.prompt && <p role="alert" className="pb-1 text-[13px] text-danger">{fieldErrors.prompt}</p>}
+                {dropNote && (
+                  <p role={dropNote.tone === "error" ? "alert" : "status"} className={cn("flex items-center gap-1.5 pb-1 text-[13px]", dropNote.tone === "error" ? "text-danger" : "text-fg-subtle")}>
+                    {bgUploads > 0 && <CircleNotch size={13} className="animate-spin" aria-hidden />}
+                    {dropNote.text}
+                  </p>
+                )}
               </div>
             )}
 
@@ -535,6 +670,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
               </button>
             </div>
           </motion.form>
+          </DropRegistry.Provider>
         </div>
       </section>
 

@@ -1,9 +1,10 @@
 "use client";
-import { useRef, useState, type DragEvent } from "react";
+import { useContext, useEffect, useRef, useState, type DragEvent } from "react";
 import { FilmStrip, ImageSquare, Plus, SpeakerHigh, X } from "@phosphor-icons/react";
 import { ACCEPT_BY_KIND } from "@/lib/uploads";
 import { cn } from "@/lib/cn";
 import { uploadFile } from "./upload";
+import { DropRegistry } from "./drop-routing";
 
 type Item = { url?: string; preview?: string; progress?: number; error?: string; name: string; key: string };
 
@@ -49,8 +50,17 @@ export function Dropzone({ id, kind, label, value, onChange, maxItems, maxMb, ke
     if (done.length) onChange(multiple ? [...urls, ...done].slice(0, limit) : done[0]);
   };
 
+  // Let a drop on the whole composer land here, with progress shown in place.
+  const registry = useContext(DropRegistry);
+  const latestAdd = useRef(add);
+  useEffect(() => {
+    latestAdd.current = add;
+  });
+  useEffect(() => registry?.register(id, { add: (files) => latestAdd.current(files) }), [registry, id]);
+
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setOver(false);
     void add([...e.dataTransfer.files]);
   };
