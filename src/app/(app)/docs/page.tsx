@@ -48,7 +48,7 @@ export default async function DocsPage() {
             <ol className="ml-5 list-decimal space-y-1.5">
               <li>Open <strong>Studio</strong> and pick a tool: Image, Edit, Video or Motion.</li>
               <li>Choose a model. Featured models are listed first; use search to find the rest.</li>
-              <li>Write a prompt, add any media the model needs, and adjust <strong>Settings</strong> (aspect ratio, resolution, duration…).</li>
+              <li>Write a prompt, add any media the model needs, and adjust <strong>Settings</strong> (aspect ratio, resolution, duration…). You can drag images or videos straight onto the prompt box, or paste them into it: each file goes to the next empty reference slot of the right type, first frame before last frame.</li>
               <li>Check the cost estimate beside <strong>Generate</strong>, then press it (or ⌘/Ctrl + Enter).</li>
               <li>Watch the job card in the feed. Finished results also appear in your <strong>Library</strong>. Use <strong>Remix</strong> to reopen any result with the exact same model and settings.</li>
             </ol>

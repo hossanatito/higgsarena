@@ -18,6 +18,13 @@ export function mediaOfFile(type: string): Media | null {
   return null;
 }
 
+/** Start frames before end frames, whatever order the catalog lists them in. */
+export function frameRank(name: string): number {
+  if (/(^|_)(first|start|begin)/.test(name)) return 0;
+  if (/(^|_)(last|end|tail|final)/.test(name)) return 2;
+  return 1;
+}
+
 export type DropField = { name: string; label: string; kind: string; maxItems?: number };
 export type DropPlan<F> = {
   /** Files per field, in the order the fields were given. */

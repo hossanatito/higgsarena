@@ -47,3 +47,11 @@ describe("planDrop", () => {
     expect(plan.problems[0]).toMatch(/2 files aren't a supported type/);
   });
 });
+
+describe("frameRank", () => {
+  it("puts first and start frames before last and end frames", async () => {
+    const { frameRank } = await import("@/components/studio/drop-routing");
+    const names = ["last_frame_url", "first_frame_url", "image_url", "end_image", "start_image"];
+    expect([...names].sort((a, b) => frameRank(a) - frameRank(b))).toEqual(["first_frame_url", "start_image", "image_url", "last_frame_url", "end_image"]);
+  });
+});

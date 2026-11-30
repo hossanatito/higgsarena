@@ -11,7 +11,7 @@ import { Dialog } from "@/components/dialog";
 import { Viewer } from "@/components/library/viewer";
 import { carryValues, defaultValues, FieldInput, settingsSummary } from "./fields";
 import { JobCard } from "./job-card";
-import { DropRegistry, mediaOfKind, planDrop, type DropTarget } from "./drop-routing";
+import { DropRegistry, frameRank, mediaOfKind, planDrop, type DropTarget } from "./drop-routing";
 import { uploadFile } from "./upload";
 import { CategoryTabs, ModelList } from "./model-picker";
 import { SettingsPanel } from "./settings-panel";
@@ -101,7 +101,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
   // Every media field the model takes, composer fields first, then the settings panel.
   const dropFields = (model?.fields ?? [])
     .filter((f) => mediaOfKind(f.kind) && !locked.has(f.name))
-    .sort((a, b) => ["main", "settings", "advanced"].indexOf(a.group) - ["main", "settings", "advanced"].indexOf(b.group));
+    .sort((a, b) => ["main", "settings", "advanced"].indexOf(a.group) - ["main", "settings", "advanced"].indexOf(b.group) || frameRank(a.name) - frameRank(b.name));
   const dropTargets = useRef(new Map<string, DropTarget>());
   const dropRegistry = useMemo(
     () => ({
@@ -388,7 +388,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
   const canGenerate = !!model && !submitting && !(promptField?.required && !String(values.prompt ?? "").trim()) && !(lockedPrompt && missingVars.length > 0);
 
   const characterField = mainFields.find((f) => f.kind === "character");
-  const mediaFields = mainFields.filter((f) => f.kind !== "character");
+  const mediaFields = mainFields.filter((f) => f.kind !== "character").sort((a, b) => frameRank(a.name) - frameRank(b.name));
 
   return (
     <div className="flex min-h-[calc(100dvh-57px-var(--demo-h,0px))] lg:h-[calc(100dvh-var(--demo-h,0px))] lg:min-h-0">
@@ -436,7 +436,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
               e.preventDefault();
               if (canGenerate) void generate();
             }}
-            className={cn("composer pointer-events-auto mx-auto max-w-[880px]", dragging && "composer-drop")}
+            className={cn("composer pointer-events-auto mx-auto max-w-[880px]", dragging && (dropFields.length ? "composer-drop" : "composer-drop-none"))}
             aria-label="Composer"
             onDragEnter={(e) => {
               if (!hasFiles(e)) return;
