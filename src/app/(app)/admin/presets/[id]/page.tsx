@@ -11,6 +11,7 @@ import { Card, Field, Input, LinkButton, PageHeader } from "@/components/ui";
 import { ActionButton, ActionForm } from "@/components/admin/action-ui";
 import { TemplateField } from "@/components/presets/template-field";
 import { deletePreset, savePresetDetails, setPresetArchived } from "../actions";
+import { ModelMark } from "@/components/studio/model-mark";
 
 export const metadata = { title: "Preset" };
 
@@ -31,7 +32,7 @@ export default async function PresetPage({ params }: { params: Promise<{ id: str
       <Link href="/admin/presets" className="mb-4 inline-flex items-center gap-1.5 text-sm text-fg-muted hover:text-fg"><ArrowLeft size={14} aria-hidden /> Presets</Link>
       <PageHeader
         title={p.name}
-        description={<>{model?.name ?? p.modelSlug}<span className="mx-2 text-fg-subtle">/</span><span className="mono">{uses}</span> generations</>}
+        description={<><ModelMark m={model ?? { slug: p.modelSlug }} size={14} className="mr-1.5 inline-grid align-[-2px]" />{model?.name ?? p.modelSlug}<span className="mx-2 text-fg-subtle">/</span><span className="mono">{uses}</span> generations</>}
         actions={<LinkButton href={`/studio?preset=${p.id}`} size="sm"><MagicWand size={16} aria-hidden /> Open in studio</LinkButton>}
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">

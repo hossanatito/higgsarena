@@ -6,6 +6,7 @@ import { Badge, Button } from "@/components/ui";
 import { dateTime, expiryLabel, usd } from "@/lib/format";
 import { MediaPreview, STATUS, altText } from "@/components/studio/job-card";
 import type { ClientGeneration } from "@/components/studio/types";
+import { ModelTile } from "@/components/studio/model-mark";
 
 export function Viewer({ g, onClose, onRemix, onFavorite, onDelete, onCollect, owner }: { g: ClientGeneration | null; onClose: () => void; onRemix?: (g: ClientGeneration) => void; onFavorite?: (g: ClientGeneration) => void; onDelete?: (g: ClientGeneration) => Promise<void>; onCollect?: (g: ClientGeneration) => void; owner?: string }) {
   const [copied, setCopied] = useState(false);
@@ -35,9 +36,12 @@ export function Viewer({ g, onClose, onRemix, onFavorite, onDelete, onCollect, o
         </div>
         <aside className="flex flex-col gap-5 overflow-y-auto border-l border-border p-5">
           <div className="flex items-start justify-between gap-3">
-            <div>
+            <div className="flex min-w-0 items-start gap-3">
+              <ModelTile m={{ slug: g.modelSlug, name: g.modelName, outputType: g.outputType }} size={36} className="mt-0.5 rounded-[10px]" />
+              <div className="min-w-0">
               <p className="font-semibold">{g.modelName}</p>
               <p className="text-[13px] text-fg-subtle">{dateTime(g.createdAt)}{owner ? ` · ${owner}` : ""}</p>
+              </div>
             </div>
             <button type="button" onClick={onClose} aria-label="Close viewer" className="hidden h-11 w-11 place-items-center rounded-full text-fg-muted hover:bg-surface-2 hover:text-fg lg:grid">
               <X size={20} aria-hidden />

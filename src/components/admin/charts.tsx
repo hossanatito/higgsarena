@@ -135,7 +135,7 @@ export function StackedBars({ data, title, labelEvery }: { data: Point[]; title:
 }
 
 /** One horizontal bar per row (single series), with an optional budget marker. */
-export function BarList({ rows, title, valueLabel = usd }: { rows: { key: string; label: string; value: number; sub?: string; budget?: number | null }[]; title: string; valueLabel?: (v: number) => string }) {
+export function BarList({ rows, title, valueLabel = usd }: { rows: { key: string; label: string; value: number; sub?: string; budget?: number | null; icon?: React.ReactNode }[]; title: string; valueLabel?: (v: number) => string }) {
   const max = Math.max(1e-9, ...rows.map((r) => Math.max(r.value, r.budget ?? 0)));
   if (!rows.length) return <p className="py-6 text-center text-sm text-fg-muted">No data in this range.</p>;
   return (
@@ -147,7 +147,7 @@ export function BarList({ rows, title, valueLabel = usd }: { rows: { key: string
           return (
             <li key={r.key} title={`${r.label}: ${valueLabel(r.value)}${r.budget ? ` of ${usd(r.budget)} budget` : ""}`}>
               <div className="mb-1 flex items-baseline justify-between gap-3 text-[13px]">
-                <span className="truncate text-fg">{r.label}{r.sub && <span className="ml-1.5 text-fg-subtle">{r.sub}</span>}</span>
+                <span className="flex min-w-0 items-center gap-2 truncate text-fg">{r.icon}<span className="truncate">{r.label}</span>{r.sub && <span className="shrink-0 text-fg-subtle">{r.sub}</span>}</span>
                 <span className="mono shrink-0 text-fg">
                   {valueLabel(r.value)}
                   {r.budget ? <span className="text-fg-subtle"> / {usd(r.budget)}</span> : null}

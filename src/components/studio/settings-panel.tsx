@@ -6,6 +6,7 @@ import type { FieldSpec } from "@/lib/catalog/types";
 import { cn } from "@/lib/cn";
 import { FieldInput, Switch } from "./fields";
 import type { CharacterOption, Values } from "./types";
+import { ModelMark } from "./model-mark";
 
 type Common = { values: Values; setValue: (name: string, v: unknown) => void; errors: Record<string, string> };
 
@@ -247,7 +248,7 @@ export function SettingsPanel({
           <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-3">
             <div className="min-w-0">
               <p className="text-[15px] font-semibold tracking-tight">Settings</p>
-              <p className="truncate text-[12px] text-fg-subtle">{modelName}</p>
+              <p className="flex items-center gap-1.5 truncate text-[12px] text-fg-subtle"><ModelMark m={{ slug: modelSlug, name: modelName }} size={12} />{modelName}</p>
             </div>
             <button type="button" onClick={onClose} aria-label="Close settings" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg">
               <X size={16} aria-hidden />

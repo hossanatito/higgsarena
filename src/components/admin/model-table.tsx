@@ -47,7 +47,7 @@ export function ModelTable({ rows: initial }: { rows: Row[] }) {
             <tr key={r.slug}>
               <Td>
                 <div className="flex items-start gap-3">
-                  <span aria-hidden className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-fg-muted"><ModelMark m={{ ...r, family: r.name }} size={16} /></span>
+                  <span aria-hidden className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-fg-muted"><ModelMark m={r} size={16} /></span>
                   <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{r.name}</span>

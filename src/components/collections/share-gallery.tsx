@@ -3,6 +3,7 @@ import { useState } from "react";
 import { CaretLeft, CaretRight, DownloadSimple, ImageBroken, Play, X } from "@phosphor-icons/react";
 import { Dialog } from "@/components/dialog";
 import type { PublicItem } from "@/lib/collections";
+import { ModelMark } from "@/components/studio/model-mark";
 
 const ratio = (a: string | null) => {
   const m = a?.match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/);
@@ -75,7 +76,7 @@ export function ShareGallery({ items }: { items: PublicItem[] }) {
             </div>
             {(item.prompt || item.model) && (
               <div className="border-t border-border px-5 py-3 text-[13px] text-fg-muted">
-                {item.model && <span className="font-medium text-fg">{item.model}</span>}
+                {item.model && <span className="inline-flex items-center gap-1.5 align-middle font-medium text-fg"><ModelMark m={{ name: item.model, outputType: item.outputType }} size={14} />{item.model}</span>}
                 {item.model && item.prompt && <span className="mx-2 text-fg-subtle">/</span>}
                 {item.prompt}
               </div>

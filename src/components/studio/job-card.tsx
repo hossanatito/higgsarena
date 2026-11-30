@@ -5,6 +5,7 @@ import { ArrowCounterClockwise, ClockCountdown, FolderSimpleMinus, FolderSimpleP
 import { cn } from "@/lib/cn";
 import { expiryLabel, relativeTime, usd } from "@/lib/format";
 import type { ClientGeneration } from "./types";
+import { ModelMark } from "./model-mark";
 
 export function aspectOf(g: Pick<ClientGeneration, "params" | "outputType">): string {
   const ar = g.params.aspect_ratio;
@@ -215,7 +216,7 @@ export function JobCard({ g, onRemix, onCancel, onOpen, onFavorite, onCollect, o
       {/* Bottom: model, cost and prompt on a fading scrim */}
       <div className={cn("pointer-events-none absolute inset-x-0 bottom-0 px-3 pt-10 pb-2.5", showMedia ? "bg-gradient-to-t from-black/80 via-black/35 to-transparent text-white" : "text-fg")}>
         <div className="flex items-baseline justify-between gap-2">
-          <p className="fade-x min-w-0 flex-1 whitespace-nowrap text-[13px] font-semibold" title={g.modelName}>{g.modelName.split(" · ")[0]}</p>
+          <p className="fade-x flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold" title={g.modelName}><ModelMark m={{ slug: g.modelSlug, name: g.modelName, outputType: g.outputType }} size={14} className={showMedia ? "text-white" : undefined} />{g.modelName.split(" · ")[0]}</p>
           <p className={cn("mono shrink-0 text-[12px]", showMedia ? "text-white/75" : "text-fg-subtle")}>{cost}</p>
         </div>
         {g.prompt && <p className={cn("fade-x mt-0.5 whitespace-nowrap text-[12px]", showMedia ? "text-white/70" : "text-fg-subtle")}>{g.prompt}</p>}

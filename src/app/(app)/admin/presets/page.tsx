@@ -9,6 +9,7 @@ import { presetUsage } from "@/lib/presets/repo";
 import { templateVariables } from "@/lib/presets/core";
 import { Badge, EmptyState, LinkButton, PageHeader } from "@/components/ui";
 import { relativeTime } from "@/lib/format";
+import { ModelTile } from "@/components/studio/model-mark";
 
 export const metadata = { title: "Presets" };
 
@@ -28,9 +29,12 @@ export default async function PresetsPage() {
       <li key={p.id}>
         <Link href={`/admin/presets/${p.id}`} className="group flex h-full flex-col rounded-[16px] bg-surface p-5 ring-1 ring-border transition-colors ring-inset hover:bg-surface-2/60">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate font-semibold tracking-tight">{p.name}</p>
-              <p className="truncate text-[13px] text-fg-subtle">{m?.name ?? p.modelSlug}</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <ModelTile m={m ?? { slug: p.modelSlug }} size={36} className="rounded-[10px]" />
+              <div className="min-w-0">
+                <p className="truncate font-semibold tracking-tight">{p.name}</p>
+                <p className="truncate text-[13px] text-fg-subtle">{m?.name ?? p.modelSlug}</p>
+              </div>
             </div>
             {p.archivedAt ? <Badge>Archived</Badge> : <span className="mono shrink-0 text-[12px] text-fg-subtle">{uses.get(p.id) ?? 0} uses</span>}
           </div>

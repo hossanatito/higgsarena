@@ -7,6 +7,7 @@ import { listModels } from "@/lib/catalog/repo";
 import { Card, PageHeader, Stat, Table, Td, Th, Select, Button, Notice } from "@/components/ui";
 import { BarList, StackedBars } from "@/components/admin/charts";
 import { duration, pct, usd, num } from "@/lib/format";
+import { ModelTile } from "@/components/studio/model-mark";
 
 export const metadata = { title: "Analytics" };
 
@@ -62,7 +63,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             <tbody>
               {models.length === 0 && <tr><Td colSpan={6} className="text-center text-fg-muted">No generations in this range.</Td></tr>}
               {models.map((m) => (
-                <tr key={m.slug}><Td>{m.name}</Td><Td className="mono text-right">{usd(m.spendUsd)}</Td><Td className="mono text-right">{m.count}</Td><Td className="mono text-right">{usd(m.avgCostUsd, { precise: true })}</Td><Td className="mono text-right">{pct(m.successRate)}</Td><Td className="mono text-right">{duration(m.medianSeconds)}</Td></tr>
+                <tr key={m.slug}><Td><span className="flex items-center gap-2.5"><ModelTile m={m} />{m.name}</span></Td><Td className="mono text-right">{usd(m.spendUsd)}</Td><Td className="mono text-right">{m.count}</Td><Td className="mono text-right">{usd(m.avgCostUsd, { precise: true })}</Td><Td className="mono text-right">{pct(m.successRate)}</Td><Td className="mono text-right">{duration(m.medianSeconds)}</Td></tr>
               ))}
             </tbody>
           </Table>

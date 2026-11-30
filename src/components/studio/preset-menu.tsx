@@ -7,6 +7,7 @@ import type { ClientPreset } from "@/lib/presets/repo";
 import { templateVariables } from "@/lib/presets/core";
 import { cn } from "@/lib/cn";
 import { createPresetFromStudio, updatePresetValues } from "@/app/(app)/admin/presets/actions";
+import { ModelMark } from "./model-mark";
 
 export function PresetMenu({
   open,
@@ -121,7 +122,7 @@ export function PresetMenu({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="fade-x block whitespace-nowrap text-sm font-medium text-fg">{p.name}</span>
-                      <span className="fade-x block whitespace-nowrap text-[12px] text-fg-subtle">{modelNames.get(p.modelSlug) ?? p.modelSlug}</span>
+                      <span className="fade-x flex items-center gap-1.5 whitespace-nowrap text-[12px] text-fg-subtle"><ModelMark m={{ slug: p.modelSlug, name: modelNames.get(p.modelSlug) }} size={12} />{modelNames.get(p.modelSlug) ?? p.modelSlug}</span>
                       {p.description && <span className="mt-1 line-clamp-2 block text-[12px] text-fg-muted">{p.description}</span>}
                       {(p.lockedFields.length > 0 || vars.length > 0) && (
                         <span className="mt-1.5 flex flex-wrap gap-1 text-[11px] text-fg-subtle">

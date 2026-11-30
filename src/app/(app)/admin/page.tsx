@@ -13,6 +13,8 @@ import { BarList } from "@/components/admin/charts";
 import { ActionButton } from "@/components/admin/action-ui";
 import { dateTime, pct, relativeTime, usd } from "@/lib/format";
 import { dismissSetup } from "./actions";
+import { ModelMark, ModelTile } from "@/components/studio/model-mark";
+import { listModels } from "@/lib/catalog/repo";
 
 export const metadata = { title: "Admin" };
 
@@ -30,6 +32,7 @@ export default async function AdminOverview() {
     getSetting("email"),
     db.select({ id: invitation.id }).from(invitation).where(eq(invitation.organizationId, ctx.org.id)).limit(1),
   ]);
+  const modelName = new Map((await listModels()).map((m) => [m.slug, m.name]));
   const memberCount = (await db.select({ id: member.id }).from(member).where(eq(member.organizationId, ctx.org.id))).length;
   const checklist = [
     { done: !!cred, label: "Add the organization's Higgsfield key", href: "/admin/keys" },
@@ -73,7 +76,7 @@ export default async function AdminOverview() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
           <h2 className="mb-4 font-semibold">Top models</h2>
-          <BarList title="Spend by model this month" rows={models.slice(0, 6).map((m) => ({ key: m.slug, label: m.name, value: m.spendUsd, sub: `${m.count}×` }))} />
+          <BarList title="Spend by model this month" rows={models.slice(0, 6).map((m) => ({ key: m.slug, label: m.name, value: m.spendUsd, sub: `${m.count}×`, icon: <ModelMark m={m} size={14} /> }))} />
         </Card>
         <Card className="p-5">
           <h2 className="mb-4 font-semibold">Top members</h2>
@@ -90,7 +93,7 @@ export default async function AdminOverview() {
             <ul className="grid gap-2">
               {pending.map(({ o, email }) => (
                 <li key={o.id} className="flex items-center justify-between gap-3 rounded-[12px] bg-surface-2 px-4 py-3 text-sm">
-                  <span className="min-w-0 truncate">{email} · {o.modelSlug}</span>
+                  <span className="flex min-w-0 items-center gap-2.5"><ModelTile m={{ slug: o.modelSlug, name: modelName.get(o.modelSlug) }} /><span className="min-w-0 truncate">{modelName.get(o.modelSlug) ?? o.modelSlug} <span className="text-fg-subtle">· {email}</span></span></span>
                   <span className="mono shrink-0">{usd(o.amountUsd)}</span>
                 </li>
               ))}
@@ -105,7 +108,7 @@ export default async function AdminOverview() {
             <ul className="grid gap-2">
               {live.map(({ g, email }) => (
                 <li key={g.id} className="flex items-center justify-between gap-3 rounded-[12px] bg-surface-2 px-4 py-3 text-sm">
-                  <span className="min-w-0 truncate">{g.modelName} <span className="text-fg-subtle">· {email}</span></span>
+                  <span className="flex min-w-0 items-center gap-2.5"><ModelTile m={{ slug: g.modelSlug, name: g.modelName, outputType: g.outputType }} /><span className="min-w-0 truncate">{g.modelName} <span className="text-fg-subtle">· {email}</span></span></span>
                   <span className="flex shrink-0 items-center gap-2"><Badge tone={g.status === "in_progress" ? "accent" : "neutral"}>{g.status.replace("_", " ")}</Badge><span className="text-[12px] text-fg-subtle" title={dateTime(g.createdAt)}>{relativeTime(g.createdAt)}</span></span>
                 </li>
               ))}

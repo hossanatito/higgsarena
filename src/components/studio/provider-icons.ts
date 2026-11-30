@@ -18,13 +18,28 @@ export const PROVIDER_SVG: Record<string, string> = {
   pixverse: "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M10.998 23.837L5 21.015V5.569c0-.733.32-1.547.84-2.065l1.386-1.387 6.064 19.729c.426 1.377-.987 2.605-2.292 1.991z\" fill=\"url(#pi-pixverse-lobe-icons-pix-verse-0-_R_0_)\"></path><path d=\"M19.36 8.43L12.517.905A2.765 2.765 0 008.517.81L5.84 3.504c-.511.584-.803 1.198-.803 1.93V20.88l13.699-8.219a2.765 2.765 0 00.623-4.23\" fill=\"url(#pi-pixverse-lobe-icons-pix-verse-1-_R_0_)\"></path><defs><linearGradient gradientUnits=\"userSpaceOnUse\" id=\"pi-pixverse-lobe-icons-pix-verse-0-_R_0_\" x1=\"-5.894\" x2=\"13.185\" y1=\"5.53\" y2=\"23.781\"><stop stop-color=\"#FE9E58\"></stop><stop offset=\".396\" stop-color=\"#E470EC\"></stop><stop offset=\"1\" stop-color=\"#442FBA\"></stop></linearGradient><linearGradient gradientUnits=\"userSpaceOnUse\" id=\"pi-pixverse-lobe-icons-pix-verse-1-_R_0_\" x1=\"15.931\" x2=\"-3.149\" y1=\"5.396\" y2=\"23.647\"><stop stop-color=\"#FFA052\"></stop><stop offset=\".396\" stop-color=\"#E36CFA\" stop-opacity=\".8\"></stop><stop offset=\"1\" stop-color=\"#442FBA\" stop-opacity=\".7\"></stop></linearGradient></defs></svg>",
 };
 
-/** Which mark a model gets: the model family first, then the provider. */
-export function providerIconKey(m: { provider: string; family: string; name: string }): string | null {
-  const f = `${m.family} ${m.name}`.toLowerCase();
-  if (f.startsWith("qwen")) return "qwen";
-  if (f.startsWith("hailuo")) return "hailuo";
-  if (f.startsWith("grok")) return "grok";
-  const p = m.provider.toLowerCase();
-  const byProvider: Record<string, string> = { kling: "kling", bytedance: "bytedance", alibaba: "alibaba", minimax: "minimax", xai: "xai", ideogram: "ideogram", recraft: "recraft", lightricks: "lightricks", pixverse: "pixverse" };
-  return byProvider[p] ?? null;
+const RULES: [RegExp, string][] = [
+  [/\bkling/, "kling"],
+  [/\bseedance/, "bytedance"],
+  [/\bqwen/, "qwen"],
+  [/\b(wan|z-image|happy-?horse)\b/, "alibaba"],
+  [/\bhailuo/, "hailuo"],
+  [/\bminimax/, "minimax"],
+  [/\bgrok/, "grok"],
+  [/\bideogram/, "ideogram"],
+  [/\brecraft/, "recraft"],
+  [/\bltx/, "lightricks"],
+  [/\bpixverse/, "pixverse"],
+];
+const BY_PROVIDER: Record<string, string> = { kling: "kling", bytedance: "bytedance", alibaba: "alibaba", minimax: "minimax", xai: "xai", ideogram: "ideogram", recraft: "recraft", lightricks: "lightricks", pixverse: "pixverse" };
+
+/**
+ * Which mark a model gets, from anything that names it: its slug, its
+ * display name or family. The provider is a fallback for custom models.
+ * Higgsfield's own workflows (SOUL, Cinema Studio...) have no mark here.
+ */
+export function providerIconKey(m: { slug?: string | null; name?: string | null; family?: string | null; provider?: string | null }): string | null {
+  const text = [m.family, m.name, m.slug].filter(Boolean).join(" ").toLowerCase().replace(/[_]/g, "-");
+  for (const [re, key] of RULES) if (re.test(text)) return key;
+  return m.provider ? (BY_PROVIDER[m.provider.toLowerCase()] ?? null) : null;
 }

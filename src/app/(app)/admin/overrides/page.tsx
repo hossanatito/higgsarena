@@ -7,11 +7,14 @@ import { expireOverrides } from "@/lib/generations/overrides";
 import { Badge, Card, EmptyState, PageHeader, Table, Td, Th } from "@/components/ui";
 import { OverrideDecision } from "@/components/admin/override-row";
 import { dateTime, relativeTime, usd } from "@/lib/format";
+import { ModelMark } from "@/components/studio/model-mark";
+import { listModels } from "@/lib/catalog/repo";
 
 export const metadata = { title: "Overrides" };
 
 export default async function OverridesPage() {
   const ctx = await requireContext("admin");
+  const modelName = new Map((await listModels()).map((m) => [m.slug, m.name]));
   await expireOverrides();
   const decider = alias(user, "decider");
   const rows = await db
@@ -39,7 +42,7 @@ export default async function OverridesPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-medium">{name || email}</p>
-                  <p className="text-[13px] text-fg-subtle">{o.modelSlug} · {relativeTime(o.createdAt)} · expires {relativeTime(o.expiresAt)}</p>
+                  <p className="flex items-center gap-1.5 text-[13px] text-fg-subtle"><ModelMark m={{ slug: o.modelSlug, name: modelName.get(o.modelSlug) }} size={13} />{modelName.get(o.modelSlug) ?? o.modelSlug} · {relativeTime(o.createdAt)} · expires {relativeTime(o.expiresAt)}</p>
                 </div>
                 <p className="mono text-lg font-semibold">{usd(o.amountUsd, { precise: true })}</p>
               </div>
@@ -60,7 +63,7 @@ export default async function OverridesPage() {
             <tr key={o.id}>
               <Td className="text-fg-muted">{dateTime(o.createdAt)}</Td>
               <Td>{email}</Td>
-              <Td className="text-fg-muted">{o.modelSlug}</Td>
+              <Td className="text-fg-muted"><span className="flex items-center gap-2"><ModelMark m={{ slug: o.modelSlug, name: modelName.get(o.modelSlug) }} size={14} />{modelName.get(o.modelSlug) ?? o.modelSlug}</span></Td>
               <Td className="mono text-right">{usd(o.amountUsd, { precise: true })}</Td>
               <Td><Badge tone={tone[o.status]}>{o.status}</Badge></Td>
               <Td className="text-fg-muted">{deciderEmail ?? "-"}{o.decisionNote ? <span className="block text-[12px]">“{o.decisionNote}”</span> : null}</Td>
