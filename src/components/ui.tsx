@@ -96,10 +96,6 @@ export function Card({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("panel", className)} {...props} />;
 }
 
-export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("shimmer rounded-[10px]", className)} />;
-}
-
 export function EmptyState({ icon, title, body, action }: { icon?: ReactNode; title: string; body?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">

@@ -29,6 +29,7 @@ import { afterFinish } from "./after-finish";
 import { usablePreset } from "@/lib/presets/repo";
 import { applyPresetLocks, missingVariables, promptLocked } from "@/lib/presets/core";
 import { missingTags, promptTexts, refSlots, wireParams } from "@/lib/prompt-refs";
+import { ACTIVE_STATUSES } from "@/lib/generations/status";
 
 export type Generation = typeof generation.$inferSelect;
 export type KeySource = "org" | "personal";
@@ -372,7 +373,7 @@ export async function dueGenerations(limit = 50): Promise<Generation[]> {
   return db
     .select()
     .from(generation)
-    .where(and(inArray(generation.status, ["submitting", "queued", "in_progress"]), or(isNull(generation.nextPollAt), lte(generation.nextPollAt, new Date()))))
+    .where(and(inArray(generation.status, [...ACTIVE_STATUSES]), or(isNull(generation.nextPollAt), lte(generation.nextPollAt, new Date()))))
     .orderBy(generation.nextPollAt)
     .limit(limit);
 }

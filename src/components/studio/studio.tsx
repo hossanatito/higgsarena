@@ -11,10 +11,10 @@ import { Dialog } from "@/components/dialog";
 import { Viewer } from "@/components/library/viewer";
 import { carryValues, defaultValues, FieldInput, settingsSummary } from "./fields";
 import { JobCard } from "./job-card";
-import { DropRegistry, frameRank, mediaOfKind, planDrop, type DropTarget } from "./drop-routing";
-import { uploadFile } from "./upload";
-import { RefMenu, type RefMenuItem } from "./ref-menu";
-import { missingTags, refSlots, type RefKind } from "@/lib/prompt-refs";
+import { DropRegistry, frameRank } from "./drop-routing";
+import { RefMenu } from "./ref-menu";
+import { useReferenceDrop } from "./use-reference-drop";
+import { usePromptTags } from "./use-prompt-tags";
 import { CategoryTabs, ModelList } from "./model-picker";
 import { SettingsPanel } from "./settings-panel";
 import { PresetMenu } from "./preset-menu";
@@ -99,161 +99,20 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
   const templateVars = activePreset && !promptDetached ? templateVariables(activePreset.promptTemplate) : [];
   const lockedPrompt = !!activePreset && locked.has("prompt");
 
-  /* ---------------- Drag and drop (and paste) reference media ---------------- */
-  // Every media field the model takes, composer fields first, then the settings panel.
-  const dropFields = (model?.fields ?? [])
-    .filter((f) => mediaOfKind(f.kind) && !locked.has(f.name))
-    .sort((a, b) => ["main", "settings", "advanced"].indexOf(a.group) - ["main", "settings", "advanced"].indexOf(b.group) || frameRank(a.name) - frameRank(b.name));
-  const dropTargets = useRef(new Map<string, DropTarget>());
-  const dropRegistry = useMemo(
-    () => ({
-      register: (id: string, t: DropTarget) => {
-        dropTargets.current.set(id, t);
-        return () => {
-          if (dropTargets.current.get(id) === t) dropTargets.current.delete(id);
-        };
-      },
-    }),
-    [],
-  );
-  const dragDepth = useRef(0);
-  const [dragging, setDragging] = useState(false);
-  const [dropNote, setDropNote] = useState<{ tone: "info" | "error"; text: string } | null>(null);
-  const [bgUploads, setBgUploads] = useState(0);
-  useEffect(() => {
-    if (!dropNote || dropNote.tone === "info") return;
-    const t = setTimeout(() => setDropNote(null), 7000);
-    return () => clearTimeout(t);
-  }, [dropNote]);
-  // A file dropped just outside the composer shouldn't navigate away from the studio.
-  useEffect(() => {
-    const stop = (e: globalThis.DragEvent) => {
-      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
-    };
-    window.addEventListener("dragover", stop);
-    window.addEventListener("drop", stop);
-    return () => {
-      window.removeEventListener("dragover", stop);
-      window.removeEventListener("drop", stop);
-    };
-  }, []);
-
-  const addReferenceFiles = (files: File[]) => {
-    if (!model || !files.length) return;
-    const used = Object.fromEntries(dropFields.map((f) => {
-      const v = values[f.name];
-      return [f.name, Array.isArray(v) ? v.length : v ? 1 : 0];
-    }));
-    const plan = planDrop(files, dropFields.map((f) => ({ name: f.name, label: f.label, kind: f.kind, maxItems: f.maxItems })), used, model.family);
-    if (plan.problems.length) setDropNote({ tone: "error", text: plan.problems.join(" ") });
-    else setDropNote(null);
-    for (const { field, files: list } of plan.assign) {
-      const onScreen = dropTargets.current.get(`f-${field.name}`);
-      if (onScreen) {
-        void onScreen.add(list);
-        continue;
-      }
-      // The field lives in the closed settings panel: upload here and fill it in.
-      const multiple = field.kind.endsWith("s");
-      setBgUploads((n) => n + list.length);
-      setDropNote({ tone: "info", text: `Uploading to ${field.label}…` });
-      void Promise.allSettled(list.map((f) => uploadFile(f, { maxMb: maxUploadMb, keySource }))).then((results) => {
-        setBgUploads((n) => n - list.length);
-        const urls = results.flatMap((r) => (r.status === "fulfilled" ? [r.value.publicUrl] : []));
-        const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
-        if (urls.length) {
-          setValues((prev) => {
-            const cur = prev[field.name];
-            const limit = multiple ? (field.maxItems ?? 10) : 1;
-            return { ...prev, [field.name]: multiple ? [...(Array.isArray(cur) ? cur : []), ...urls].slice(0, limit) : urls[0] };
-          });
-        }
-        setDropNote(failed ? { tone: "error", text: failed.reason instanceof Error ? failed.reason.message : "Upload failed." } : { tone: "info", text: `Added to ${field.label} in Settings.` });
-      });
-    }
-  };
-  const hasFiles = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
-
-  /* ---------------- @-tags: reference attached media in the prompt ---------------- */
-  const slots = model ? refSlots(model.fields, values) : [];
-  const slotTags = new Map<string, string[]>();
-  for (const sl of slots) slotTags.set(sl.field, [...(slotTags.get(sl.field) ?? []), sl.tag]);
-  const missingRefTags = model ? missingTags([String(values.prompt ?? "")], slots) : [];
-  const [mention, setMention] = useState<{ start: number; query: string; at: number } | null>(null);
-  const [mentionIndex, setMentionIndex] = useState(0);
-
-  const detectMention = (el: HTMLTextAreaElement) => {
-    if (lockedPrompt) return setMention(null);
-    const caret = el.selectionStart ?? 0;
-    const m = /(^|\s)@([a-z0-9]{0,12})$/i.exec(el.value.slice(0, caret));
-    setMention(m ? { start: caret - m[2]!.length - 1, query: m[2]!.toLowerCase(), at: Date.now() } : null);
-    setMentionIndex(0);
-  };
-
-  const roomFor = (kind: RefKind, vals: Values) =>
-    dropFields.find((f) => {
-      if (mediaOfKind(f.kind) !== kind) return false;
-      const v = vals[f.name];
-      const n = Array.isArray(v) ? v.length : v ? 1 : 0;
-      return n < (f.kind.endsWith("s") ? (f.maxItems ?? 10) : 1);
-    });
-
-  const mentionItems: RefMenuItem[] = (() => {
-    if (!mention || !model) return [];
-    const q = mention.query;
-    const attached: RefMenuItem[] = slots
-      .filter((sl) => !q || sl.tag.slice(1).startsWith(q) || sl.label.toLowerCase().includes(q) || sl.kind.startsWith(q))
-      .map((sl) => ({ key: `a-${sl.tag}`, section: "attached", kind: sl.kind, tag: sl.tag, title: sl.label, sub: sl.kind === "image" ? "Attached image" : sl.kind === "video" ? "Attached video" : "Attached audio", thumb: sl.url }));
-    const taken = new Set(slots.map((sl) => sl.url));
-    const recent: RefMenuItem[] = [];
-    for (const g of feed) {
-      if (recent.length >= 6) break;
-      if (g.status !== "completed" || (!g.mirrored && g.expiresAt && new Date(g.expiresAt).getTime() < mention.at)) continue;
-      const o = g.outputs.find((x) => x.kind === "image" || x.kind === "video");
-      if (!o || taken.has(o.url)) continue;
-      const kind = o.kind as RefKind;
-      if (!roomFor(kind, values)) continue;
-      const hay = `${kind} ${g.prompt ?? ""} ${g.modelName}`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
-      recent.push({ key: `r-${g.id}`, section: "recent", kind, title: g.prompt?.slice(0, 80) || g.modelName, sub: `${g.modelName.split(" · ")[0]} · adds to ${roomFor(kind, values)!.label}`, thumb: o.displayUrl, url: o.url });
-    }
-    return [...attached, ...recent];
-  })();
-  const mentionOpen = !!mention && !!model && !!promptField;
-
-  const insertTag = (tag: string) => {
-    const el = promptRef.current;
-    if (!el || !mention) return;
-    const text = String(values.prompt ?? "");
-    const caret = el.selectionStart ?? text.length;
-    const before = text.slice(0, mention.start);
-    const after = text.slice(caret).replace(/^\s*/, "");
-    const next = `${before}${tag} ${after}`;
-    setValue("prompt", next.slice(0, promptField?.maxLength ?? next.length));
-    if (templateVars.length) setPromptDetached(true);
-    setMention(null);
-    const pos = before.length + tag.length + 1;
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(pos, pos);
-    });
-  };
-
-  const pickMention = (item: RefMenuItem) => {
-    if (item.tag) return insertTag(item.tag);
-    // A recent result: attach it to the next free slot of its type, then tag it.
-    const url = item.url;
-    const field = roomFor(item.kind, values);
-    if (!url || !field || !model) return;
-    const cur = values[field.name];
-    const nextVal = field.kind.endsWith("s") ? [...(Array.isArray(cur) ? cur : []), url] : url;
-    const tag = refSlots(model.fields, { ...values, [field.name]: nextVal }).find((sl) => sl.url === url)?.tag;
-    setValue(field.name, nextVal);
-    if (tag) insertTag(tag);
-  };
-  const dropHint = dropFields.length
-    ? `Adds to ${[...new Set(dropFields.map((f) => f.label))].slice(0, 3).join(", ")}`
-    : `${model?.family ?? "This model"} doesn't take reference media`;
+  const drop = useReferenceDrop({ model, values, setValues, locked, maxMb: maxUploadMb, keySource });
+  const tags = usePromptTags({
+    model,
+    values,
+    setValue: (name, v) => setValue(name, v),
+    feed,
+    promptRef,
+    locked: lockedPrompt,
+    roomFor: drop.roomFor,
+    hasMediaSlots: drop.dropFields.length > 0,
+    onEdit: () => {
+      if (templateVars.length) setPromptDetached(true);
+    },
+  });
   const missingVars = templateVars.filter((v) => !presetVars[v]?.trim());
   const modelNames = useMemo(() => new Map(models.map((m) => [m.slug, m.name])), [models]);
 
@@ -465,7 +324,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
 
   const blockedNow = blocked ?? (shownEstimate.state === "blocked" ? { reason: shownEstimate.reason, usd: shownEstimate.usd, overridable: shownEstimate.overridable } : null);
   const summary = model ? settingsSummary(model.fields, values) : "";
-  const canGenerate = !!model && !submitting && !(promptField?.required && !String(values.prompt ?? "").trim()) && !(lockedPrompt && missingVars.length > 0) && missingRefTags.length === 0;
+  const canGenerate = !!model && !submitting && !(promptField?.required && !String(values.prompt ?? "").trim()) && !(lockedPrompt && missingVars.length > 0) && tags.missing.length === 0;
 
   const characterField = mainFields.find((f) => f.kind === "character");
   const mediaFields = mainFields.filter((f) => f.kind !== "character").sort((a, b) => frameRank(a.name) - frameRank(b.name));
@@ -508,7 +367,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
 
         {/* Composer: docked on desktop, a bottom sheet above the tab bar on phones */}
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-30 px-2 pb-2 lg:absolute lg:bottom-0 lg:px-6 lg:pb-6">
-          <DropRegistry.Provider value={dropRegistry}>
+          <DropRegistry.Provider value={drop.registry}>
           <motion.form
             layout={!reduce}
             transition={{ type: "spring", stiffness: 380, damping: 36 }}
@@ -516,43 +375,13 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
               e.preventDefault();
               if (canGenerate) void generate();
             }}
-            className={cn("composer pointer-events-auto mx-auto max-w-[880px]", dragging && (dropFields.length ? "composer-drop" : "composer-drop-none"))}
+            className={cn("composer pointer-events-auto mx-auto max-w-[880px]", drop.dragging && (drop.dropFields.length ? "composer-drop" : "composer-drop-none"))}
             aria-label="Composer"
-            onDragEnter={(e) => {
-              if (!hasFiles(e)) return;
-              e.preventDefault();
-              dragDepth.current++;
-              setDragging(true);
-            }}
-            onDragOver={(e) => {
-              if (!hasFiles(e)) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = dropFields.length ? "copy" : "none";
-            }}
-            onDragLeave={(e) => {
-              if (!hasFiles(e)) return;
-              dragDepth.current = Math.max(0, dragDepth.current - 1);
-              if (dragDepth.current === 0) setDragging(false);
-            }}
-            onDrop={(e) => {
-              if (!hasFiles(e)) return;
-              e.preventDefault();
-              dragDepth.current = 0;
-              setDragging(false);
-              addReferenceFiles([...e.dataTransfer.files]);
-            }}
+            {...drop.composerProps}
           >
-            {mentionOpen && (
-              <RefMenu
-                items={mentionItems}
-                active={Math.min(mentionIndex, Math.max(0, mentionItems.length - 1))}
-                onPick={pickMention}
-                onHover={setMentionIndex}
-                empty={dropFields.length || slots.length ? (mention?.query ? `Nothing matches @${mention.query}.` : "Add an image or video first, or drop one on the prompt.") : `${model?.family ?? "This model"} doesn't take reference media.`}
-              />
-            )}
+            {tags.menu.open && <RefMenu items={tags.menu.items} active={tags.menu.active} onPick={tags.menu.pick} onHover={tags.menu.setActive} empty={tags.menu.empty} />}
             <AnimatePresence>
-              {dragging && (
+              {drop.dragging && (
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -561,11 +390,11 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
                   className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-[16px] bg-bg-elevated/85 backdrop-blur-sm"
                 >
                   <div className="flex flex-col items-center gap-2 px-6 text-center">
-                    <span className={cn("grid h-11 w-11 place-items-center rounded-full", dropFields.length ? "bg-accent-soft text-accent-text" : "bg-surface-2 text-fg-subtle")}>
+                    <span className={cn("grid h-11 w-11 place-items-center rounded-full", drop.dropFields.length ? "bg-accent-soft text-accent-text" : "bg-surface-2 text-fg-subtle")}>
                       <FileArrowUp size={22} aria-hidden />
                     </span>
-                    <p className="text-[15px] font-semibold">{dropFields.length ? "Drop to add as reference" : "Can't use files here"}</p>
-                    <p className="max-w-sm text-[13px] text-fg-muted">{dropHint}</p>
+                    <p className="text-[15px] font-semibold">{drop.dropFields.length ? "Drop to add as reference" : "Can't use files here"}</p>
+                    <p className="max-w-sm text-[13px] text-fg-muted">{drop.hint}</p>
                   </div>
                 </motion.div>
               )}
@@ -630,7 +459,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
                 {mediaFields.map((f) => (
                   <div key={f.name} className={cn("relative shrink-0", locked.has(f.name) && "pointer-events-none opacity-60")} aria-disabled={locked.has(f.name) || undefined}>
                     {locked.has(f.name) && <LockSimple size={12} className="absolute top-0 right-0 text-accent-text" aria-label="Locked by preset" />}
-                    <FieldInput field={f} value={values[f.name]} onChange={(v) => setValue(f.name, v)} error={fieldErrors[f.name]} characters={characters} maxMb={maxUploadMb} keySource={keySource} modelSlug={model.slug} compact tags={slotTags.get(f.name)} />
+                    <FieldInput field={f} value={values[f.name]} onChange={(v) => setValue(f.name, v)} error={fieldErrors[f.name]} characters={characters} maxMb={maxUploadMb} keySource={keySource} modelSlug={model.slug} compact tags={tags.slotTags.get(f.name)} />
                   </div>
                 ))}
               </div>
@@ -655,46 +484,30 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
                   id="prompt"
                   rows={2}
                   maxLength={promptField.maxLength}
-                  placeholder={`${model.outputType === "video" ? "Describe the shot, the motion and the mood" : "Describe what you want to see"}${dropFields.length ? ". Type @ to reference media" : ""}`}
+                  placeholder={`${model.outputType === "video" ? "Describe the shot, the motion and the mood" : "Describe what you want to see"}${drop.dropFields.length ? ". Type @ to reference media" : ""}`}
                   value={(values.prompt as string) ?? ""}
                   readOnly={lockedPrompt}
                   onChange={(e) => {
                     if (lockedPrompt) return;
                     if (templateVars.length) setPromptDetached(true);
                     setValue("prompt", e.target.value);
-                    detectMention(e.target);
+                    tags.detect(e.target);
                   }}
-                  onSelect={(e) => mention && detectMention(e.currentTarget)}
-                  onBlur={() => setMention(null)}
+                  onSelect={(e) => tags.isOpen() && tags.detect(e.currentTarget)}
+                  onBlur={tags.close}
                   role="combobox"
-                  aria-expanded={mentionOpen}
-                  aria-controls={mentionOpen ? "ref-menu" : undefined}
+                  aria-expanded={tags.menu.open}
+                  aria-controls={tags.menu.open ? "ref-menu" : undefined}
                   aria-autocomplete="list"
-                  aria-activedescendant={mentionOpen && mentionItems.length ? `ref-opt-${Math.min(mentionIndex, mentionItems.length - 1)}` : undefined}
+                  aria-activedescendant={tags.menu.open && tags.menu.items.length ? `ref-opt-${tags.menu.active}` : undefined}
                   onPaste={(e) => {
                     const files = [...e.clipboardData.files];
                     if (!files.length) return;
                     e.preventDefault();
-                    addReferenceFiles(files);
+                    drop.addFiles(files);
                   }}
                   onKeyDown={(e) => {
-                    if (mentionOpen) {
-                      if (e.key === "Escape") {
-                        e.preventDefault();
-                        setMention(null);
-                        return;
-                      }
-                      if (mentionItems.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-                        e.preventDefault();
-                        setMentionIndex((i) => (i + (e.key === "ArrowDown" ? 1 : mentionItems.length - 1)) % mentionItems.length);
-                        return;
-                      }
-                      if (mentionItems.length && (e.key === "Enter" || e.key === "Tab") && !e.metaKey && !e.ctrlKey) {
-                        e.preventDefault();
-                        pickMention(mentionItems[Math.min(mentionIndex, mentionItems.length - 1)]!);
-                        return;
-                      }
-                    }
+                    if (tags.onKeyDown(e)) return;
                     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && canGenerate) {
                       e.preventDefault();
                       void generate();
@@ -706,15 +519,15 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
                 />
                 {lockedPrompt && <p className="flex items-center gap-1.5 pb-1 text-[12px] text-fg-subtle"><LockSimple size={12} aria-hidden /> The prompt comes from the {activePreset!.name} preset. Fill in the fields above.</p>}
                 {fieldErrors.prompt && <p role="alert" className="pb-1 text-[13px] text-danger">{fieldErrors.prompt}</p>}
-                {missingRefTags.length > 0 && (
+                {tags.missing.length > 0 && (
                   <p role="alert" className="pb-1 text-[13px] text-warn">
-                    {missingRefTags.join(", ")} {missingRefTags.length === 1 ? "isn't" : "aren't"} attached. Add the media or remove the tag.
+                    {tags.missing.join(", ")} {tags.missing.length === 1 ? "isn't" : "aren't"} attached. Add the media or remove the tag.
                   </p>
                 )}
-                {dropNote && (
-                  <p role={dropNote.tone === "error" ? "alert" : "status"} className={cn("flex items-center gap-1.5 pb-1 text-[13px]", dropNote.tone === "error" ? "text-danger" : "text-fg-subtle")}>
-                    {bgUploads > 0 && <CircleNotch size={13} className="animate-spin" aria-hidden />}
-                    {dropNote.text}
+                {drop.note && (
+                  <p role={drop.note.tone === "error" ? "alert" : "status"} className={cn("flex items-center gap-1.5 pb-1 text-[13px]", drop.note.tone === "error" ? "text-danger" : "text-fg-subtle")}>
+                    {drop.bgUploads > 0 && <CircleNotch size={13} className="animate-spin" aria-hidden />}
+                    {drop.note.text}
                   </p>
                 )}
               </div>

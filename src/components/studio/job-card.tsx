@@ -233,8 +233,3 @@ export function JobCard({ g, onRemix, onCancel, onOpen, onFavorite, onCollect, o
   );
 }
 
-export function JobSkeleton({ aspect = "1 / 1" }: { aspect?: string }) {
-  return (
-    <div className="shimmer rounded-[16px]" style={{ aspectRatio: aspect }} />
-  );
-}

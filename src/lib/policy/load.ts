@@ -7,7 +7,6 @@ import { effectivePolicy, type BudgetUsage, type EffectivePolicy, type PolicyInp
 
 export type PolicyRow = typeof policy.$inferSelect;
 
-export const ACTIVE_STATUSES = ["submitting", "queued", "in_progress"] as const;
 
 export function monthStart(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -75,10 +74,5 @@ export async function budgetUsage(who: Who, eff: EffectivePolicy): Promise<Budge
   return Promise.all(
     eff.budgets.map(async (b) => ({ source: b.source, limitUsd: b.limitUsd, spentUsd: await spendForScope(b.source.scope, b.source.scopeId, who.org.id) })),
   );
-}
-
-export async function getPolicy(orgId: string, scope: "org" | "team" | "member", scopeId: string): Promise<PolicyRow | undefined> {
-  const [row] = await db.select().from(policy).where(and(eq(policy.organizationId, orgId), eq(policy.scope, scope), eq(policy.scopeId, scopeId)));
-  return row;
 }
 

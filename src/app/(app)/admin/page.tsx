@@ -15,6 +15,7 @@ import { dateTime, pct, relativeTime, usd } from "@/lib/format";
 import { dismissSetup } from "./actions";
 import { ModelMark, ModelTile } from "@/components/studio/model-mark";
 import { listModels } from "@/lib/catalog/repo";
+import { ACTIVE_STATUSES } from "@/lib/generations/status";
 
 export const metadata = { title: "Admin" };
 
@@ -26,7 +27,7 @@ export default async function AdminOverview() {
     burn(ctx.org.id),
     byModel(ctx.org.id, f),
     byMember(ctx.org.id, f),
-    db.select({ g: generation, email: user.email }).from(generation).innerJoin(member, eq(member.id, generation.memberId)).innerJoin(user, eq(user.id, member.userId)).where(and(eq(generation.organizationId, ctx.org.id), inArray(generation.status, ["submitting", "queued", "in_progress"]))).orderBy(desc(generation.createdAt)).limit(10),
+    db.select({ g: generation, email: user.email }).from(generation).innerJoin(member, eq(member.id, generation.memberId)).innerJoin(user, eq(user.id, member.userId)).where(and(eq(generation.organizationId, ctx.org.id), inArray(generation.status, [...ACTIVE_STATUSES]))).orderBy(desc(generation.createdAt)).limit(10),
     db.select({ o: budgetOverride, email: user.email }).from(budgetOverride).innerJoin(member, eq(member.id, budgetOverride.memberId)).innerJoin(user, eq(user.id, member.userId)).where(and(eq(budgetOverride.organizationId, ctx.org.id), eq(budgetOverride.status, "pending"))).orderBy(desc(budgetOverride.createdAt)).limit(5),
     getOrgCredentialRow(ctx.org.id),
     getSetting("email"),

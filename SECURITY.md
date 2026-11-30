@@ -74,6 +74,17 @@ issues within 14 days.
   preset lock enforcement and the public collection pages. `pnpm
   check:secrets` crawls the app as each role and fails if a secret appears
   in any response. Findings were fixed before release.
+- **Code review, November 2026.** A second pass over every API route and
+  Server Action. Fixes: the Higgsfield client now refuses any URL off the
+  API host and never follows redirects (a crafted model endpoint could
+  otherwise have sent the organization key elsewhere); every Server Action
+  validates its arguments at runtime; the webhook receiver rejects unsigned
+  and oversized bodies before reading them, returns 500 (so Higgsfield
+  retries) if a delivery can't be recorded, and replies before running
+  alerts, emails and mirroring; one shared check for every redirect
+  parameter. Verified live: forged, replayed, tampered, unsigned and
+  oversized deliveries are rejected; a valid delivery completes the job and
+  a retry of it is ignored.
 - **External review.** HiggsArena has not had an independent third-party
   audit yet. If you deploy it for a large team or sensitive work, we
   recommend one. Reports from such reviews are welcome through the process
