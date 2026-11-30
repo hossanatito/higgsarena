@@ -10,6 +10,7 @@ import { audit } from "@/lib/audit";
 import { getModel } from "@/lib/catalog/repo";
 import { validateParams } from "@/lib/catalog/validate";
 import { insecureMediaOrigin } from "@/lib/env-check";
+import { A, validArgs } from "@/lib/action-args";
 
 export type PresetResult = { ok: boolean; message: string; id?: string };
 
@@ -27,6 +28,7 @@ async function cleanParams(modelSlug: string, params: Record<string, unknown>) {
 
 /** "Save as preset" from the studio: captures the model, settings and prompt. */
 export async function createPresetFromStudio(input: { name: string; modelSlug: string; params: Record<string, unknown>; prompt?: string }): Promise<PresetResult> {
+  if (!validArgs(z.tuple([z.object({ name: A.text(200), modelSlug: A.id, params: z.record(z.string(), z.unknown()), prompt: A.text(8000).optional() })]), [input])) return { ok: false, message: "Invalid request." };
   const ctx = await requireContext("admin");
   const name = NameSchema.safeParse(input.name);
   if (!name.success) return { ok: false, message: name.error.issues[0]!.message };
@@ -50,6 +52,7 @@ export async function createPresetFromStudio(input: { name: string; modelSlug: s
 
 /** "Update preset" from the studio: replaces the model's starting values. */
 export async function updatePresetValues(id: string, input: { modelSlug: string; params: Record<string, unknown>; prompt?: string }): Promise<PresetResult> {
+  if (!validArgs(z.tuple([A.id, z.object({ modelSlug: A.id, params: z.record(z.string(), z.unknown()), prompt: A.text(8000).optional() })]), [id, input])) return { ok: false, message: "Invalid request." };
   const ctx = await requireContext("admin");
   const [before] = await db.select().from(preset).where(and(eq(preset.id, id), eq(preset.organizationId, ctx.org.id)));
   if (!before) return { ok: false, message: "Preset not found." };
@@ -118,6 +121,7 @@ export async function savePresetDetails(_: PresetResult | null, f: FormData): Pr
 }
 
 export async function setPresetArchived(id: string, archived: boolean): Promise<PresetResult> {
+  if (!validArgs(z.tuple([A.id, A.bool]), [id, archived])) return { ok: false, message: "Invalid request." };
   const ctx = await requireContext("admin");
   const [row] = await db.update(preset).set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() }).where(and(eq(preset.id, id), eq(preset.organizationId, ctx.org.id))).returning();
   if (!row) return { ok: false, message: "Preset not found." };
@@ -127,6 +131,7 @@ export async function setPresetArchived(id: string, archived: boolean): Promise<
 }
 
 export async function deletePreset(id: string): Promise<PresetResult> {
+  if (!validArgs(z.tuple([A.id]), [id])) return { ok: false, message: "Invalid request." };
   const ctx = await requireContext("admin");
   const [row] = await db.delete(preset).where(and(eq(preset.id, id), eq(preset.organizationId, ctx.org.id))).returning();
   if (!row) return { ok: false, message: "Preset not found." };

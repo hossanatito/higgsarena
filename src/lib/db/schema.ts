@@ -426,6 +426,9 @@ export const generation = pgTable(
     index("generation_status_idx").on(t.status),
     index("generation_created_idx").on(t.createdAt),
     index("generation_model_idx").on(t.modelSlug),
+    index("generation_org_created_idx").on(t.organizationId, t.createdAt),
+    // The per-minute sweep: unfinished jobs ordered by when they're next due.
+    index("generation_due_idx").on(t.nextPollAt).where(sql`${t.status} in ('submitting', 'queued', 'in_progress')`),
   ],
 );
 
@@ -503,17 +506,25 @@ export const alertSent = pgTable("alert_sent", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
-export const webhookEvent = pgTable("webhook_event", {
-  id: text("id").primaryKey(),
-  requestId: text("request_id"),
-  receivedAt: ts("received_at").notNull().defaultNow(),
-});
+export const webhookEvent = pgTable(
+  "webhook_event",
+  {
+    id: text("id").primaryKey(),
+    requestId: text("request_id"),
+    receivedAt: ts("received_at").notNull().defaultNow(),
+  },
+  (t) => [index("webhook_event_received_idx").on(t.receivedAt)],
+);
 
-export const appRateLimit = pgTable("app_rate_limit", {
-  key: text("key").primaryKey(),
-  windowStart: ts("window_start").notNull(),
-  count: integer("count").notNull().default(0),
-});
+export const appRateLimit = pgTable(
+  "app_rate_limit",
+  {
+    key: text("key").primaryKey(),
+    windowStart: ts("window_start").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [index("app_rate_limit_window_idx").on(t.windowStart)],
+);
 
 /* ------------------------------------------------------------------ */
 /* Phase 3: presets and collections                                    */

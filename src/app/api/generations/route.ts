@@ -23,7 +23,7 @@ const Body = z.object({
 export const GET = route(async (req) => {
   const ctx = await apiContext();
   const url = new URL(req.url);
-  const ids = url.searchParams.get("ids")?.split(",").filter(Boolean).slice(0, 30);
+  const ids = url.searchParams.get("ids")?.split(",").filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 30);
   let rows = await db
     .select()
     .from(generation)

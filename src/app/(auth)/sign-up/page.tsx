@@ -5,6 +5,7 @@ import { enabledSocialProviders } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
 import { SignUpForm } from "@/components/auth/forms";
 import { SocialButtons } from "@/components/auth/social-buttons";
+import { safeNext } from "@/lib/safe-next";
 
 export const metadata = { title: "Create account" };
 
@@ -14,7 +15,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
   if (ctx.state === "ok") redirect("/studio");
   const social = enabledSocialProviders();
   const { value: signup } = await getSetting("signup");
-  const next = sp.next?.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/studio";
+  const next = safeNext(sp.next);
   const policyNote =
     signup.policy === "invite"
       ? "This studio is invite only. Use the email address your invitation was sent to."

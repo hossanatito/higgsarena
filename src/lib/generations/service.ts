@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { and, eq, inArray, isNull, lte, notInArray, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { apiCredential, generation, member, teamMember, user, type BlockReason, type OutputFile } from "@/lib/db/schema";
@@ -325,7 +326,14 @@ export async function finalizeGeneration(requestId: string, result: Pick<StatusR
     .where(and(eq(generation.id, current.id), notInArray(generation.status, ["completed", "failed", "nsfw", "canceled", "error"])))
     .returning();
   if (!updated) return (await db.select().from(generation).where(eq(generation.id, current.id)))[0];
-  await afterFinish(updated).catch((e) => console.error("[generation] after-finish failed", e));
+  // Alerts, emails and mirroring run after the response, so a webhook is
+  // acknowledged well inside Higgsfield's 10-second window.
+  const followUp = () => afterFinish(updated).catch((e) => console.error("[generation] after-finish failed", e));
+  try {
+    after(followUp);
+  } catch {
+    void followUp(); // outside a request (scripts, the sweep's own context)
+  }
   return updated;
 }
 

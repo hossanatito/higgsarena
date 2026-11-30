@@ -9,6 +9,7 @@ import { clientFor, deleteCredential, getPersonalCredentialRow, markCredential, 
 import { HiggsfieldError } from "@/lib/higgsfield/errors";
 import { hitRateLimit, LIMITS } from "@/lib/rate-limit";
 import { audit } from "@/lib/audit";
+import { A, validArgs } from "@/lib/action-args";
 
 export type ActionResult = { ok: boolean; message: string };
 
@@ -58,6 +59,7 @@ export async function removePersonalKey(): Promise<ActionResult> {
 }
 
 export async function setNotifyOnFinish(value: boolean): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.bool]), [value])) return { ok: false, message: "Invalid request." };
   const ctx = await requireContext();
   await db.update(member).set({ notifyOnFinish: value }).where(eq(member.id, ctx.member.id));
   revalidatePath("/settings");

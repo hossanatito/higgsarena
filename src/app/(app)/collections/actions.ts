@@ -11,12 +11,14 @@ import { appUrl } from "@/lib/env";
 import { canEdit, getCollection, listCollections, newShareToken } from "@/lib/collections";
 import { loadGeneration } from "@/lib/generations/access";
 import { hitRateLimit } from "@/lib/rate-limit";
+import { A, validArgs } from "@/lib/action-args";
 
 export type CollectionResult = { ok: boolean; message: string; id?: string; url?: string };
 
 const Name = z.string().trim().min(1, "Give the collection a name.").max(80);
 
 export async function createCollection(input: { name: string; description?: string; visibility?: "private" | "team"; addGenerationId?: string }): Promise<CollectionResult> {
+  if (!validArgs(z.tuple([z.object({ name: A.text(200), description: A.text(1000).optional(), visibility: z.enum(["private", "team"]).optional(), addGenerationId: A.id.optional() })]), [input])) return { ok: false, message: "Invalid request." };
   const ctx = await requireContext();
   const rl = await hitRateLimit(`coll:${ctx.user.id}`, 60, 3600);
   if (!rl.ok) return { ok: false, message: "You've created a lot of collections. Try again later." };
@@ -46,6 +48,7 @@ async function editable(id: string) {
 }
 
 export async function updateCollection(id: string, patch: { name?: string; description?: string | null; visibility?: "private" | "team" }): Promise<CollectionResult> {
+  if (!validArgs(z.tuple([A.id, z.object({ name: A.text(200).optional(), description: A.text(1000).nullable().optional(), visibility: z.enum(["private", "team"]).optional() })]), [id, patch])) return { ok: false, message: "Invalid request." };
   const { ctx, c } = await editable(id);
   if (!c) return { ok: false, message: "Collection not found." };
   const next: Partial<typeof collection.$inferInsert> = { updatedAt: new Date() };
@@ -66,6 +69,7 @@ export async function updateCollection(id: string, patch: { name?: string; descr
 }
 
 export async function deleteCollection(id: string): Promise<CollectionResult> {
+  if (!validArgs(z.tuple([A.id]), [id])) return { ok: false, message: "Invalid request." };
   const { ctx, c } = await editable(id);
   if (!c) return { ok: false, message: "Collection not found." };
   await db.delete(collection).where(eq(collection.id, id));
@@ -76,6 +80,7 @@ export async function deleteCollection(id: string): Promise<CollectionResult> {
 
 /** Collections the caller can add to, with whether this result is already in each. */
 export async function collectionsForPicker(generationId: string): Promise<{ id: string; name: string; count: number; has: boolean }[]> {
+  if (!validArgs(z.tuple([A.id]), [generationId])) return [];
   const ctx = await requireContext();
   const all = (await listCollections(ctx)).filter((c) => c.mine || ctx.role !== "member");
   const inRows = await db.select({ id: collectionItem.collectionId }).from(collectionItem).where(eq(collectionItem.generationId, generationId));
@@ -84,6 +89,7 @@ export async function collectionsForPicker(generationId: string): Promise<{ id: 
 }
 
 export async function setInCollection(collectionId: string, generationId: string, add: boolean): Promise<CollectionResult> {
+  if (!validArgs(z.tuple([A.id, A.id, A.bool]), [collectionId, generationId, add])) return { ok: false, message: "Invalid request." };
   const { ctx, c } = await editable(collectionId);
   if (!c) return { ok: false, message: "Collection not found." };
   if (add) {
@@ -110,6 +116,7 @@ const ShareInput = z.object({ expiresInDays: z.union([z.literal(7), z.literal(30
  * its hash is stored, so creating a new link always invalidates the old one.
  */
 export async function createShareLink(id: string, input: { expiresInDays: 7 | 30 | 90 | null; showPrompts: boolean }): Promise<CollectionResult> {
+  if (!validArgs(z.tuple([A.id, z.object({ expiresInDays: z.union([z.literal(7), z.literal(30), z.literal(90), z.null()]), showPrompts: A.bool })]), [id, input])) return { ok: false, message: "Invalid request." };
   const { ctx, c } = await editable(id);
   if (!c) return { ok: false, message: "Collection not found." };
   const parsed = ShareInput.safeParse(input);
@@ -123,6 +130,7 @@ export async function createShareLink(id: string, input: { expiresInDays: 7 | 30
 }
 
 export async function updateShareOptions(id: string, showPrompts: boolean): Promise<CollectionResult> {
+  if (!validArgs(z.tuple([A.id, A.bool]), [id, showPrompts])) return { ok: false, message: "Invalid request." };
   const { ctx, c } = await editable(id);
   if (!c || !c.shareTokenHash) return { ok: false, message: "This collection has no link." };
   await db.update(collection).set({ shareShowPrompts: showPrompts }).where(eq(collection.id, id));
@@ -132,6 +140,7 @@ export async function updateShareOptions(id: string, showPrompts: boolean): Prom
 }
 
 export async function disableShareLink(id: string): Promise<CollectionResult> {
+  if (!validArgs(z.tuple([A.id]), [id])) return { ok: false, message: "Invalid request." };
   const { ctx, c } = await editable(id);
   if (!c) return { ok: false, message: "Collection not found." };
   await db.update(collection).set({ shareTokenHash: null, shareExpiresAt: null, shareCreatedAt: null }).where(eq(collection.id, id));

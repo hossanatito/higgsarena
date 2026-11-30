@@ -27,6 +27,8 @@ export function json(data: unknown, init?: ResponseInit) {
   return NextResponse.json(data, { ...init, headers: { "cache-control": "no-store", ...(init?.headers ?? {}) } });
 }
 
+const MAX_JSON_BODY = 512 * 1024;
+
 type Handler<C> = (req: Request, ctx: C) => Promise<Response>;
 
 /** Wraps a route handler: origin check, consistent JSON errors, no stack traces leaked. */
@@ -34,6 +36,8 @@ export function route<C = unknown>(fn: Handler<C>, opts: { skipOriginCheck?: boo
   return async (req, ctx) => {
     try {
       if (!opts.skipOriginCheck) assertSameOrigin(req);
+      // JSON bodies here are small (params, a prompt); files go straight to Higgsfield.
+      if (Number(req.headers.get("content-length") ?? "0") > MAX_JSON_BODY) throw new ApiError(413, "Request is too large.");
       return await fn(req, ctx);
     } catch (e) {
       if (e instanceof ApiError) return json({ error: e.message, ...e.body }, { status: e.status });

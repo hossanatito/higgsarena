@@ -5,6 +5,7 @@ import { enabledSocialProviders } from "@/lib/auth";
 import { SignInForm } from "@/components/auth/forms";
 import { SocialButtons } from "@/components/auth/social-buttons";
 import { Notice } from "@/components/ui";
+import { safeNext } from "@/lib/safe-next";
 
 export const metadata = { title: "Sign in" };
 
@@ -13,7 +14,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const ctx = await getContext();
   if (ctx.state === "ok") redirect("/studio");
   const social = enabledSocialProviders();
-  const next = sp.next?.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/studio";
+  const next = safeNext(sp.next);
   return (
     <div className="auth-card">
       <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
