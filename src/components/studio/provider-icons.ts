@@ -36,7 +36,7 @@ const BY_PROVIDER: Record<string, string> = { kling: "kling", bytedance: "byteda
 /**
  * Which mark a model gets, from anything that names it: its slug, its
  * display name or family. The provider is a fallback for custom models.
- * Higgsfield's own workflows (SOUL, Cinema Studio...) have no mark here.
+ * Higgsfield's own workflows (SOUL, Cinema Studio...) have no logo here; ModelMark gives them the neutral H.
  */
 export function providerIconKey(m: { slug?: string | null; name?: string | null; family?: string | null; provider?: string | null }): string | null {
   const text = [m.family, m.name, m.slug].filter(Boolean).join(" ").toLowerCase().replace(/[_]/g, "-");
