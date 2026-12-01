@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { expiryLabel, relativeTime, usd } from "@/lib/format";
 import type { ClientGeneration } from "./types";
 import { ModelMark } from "./model-mark";
+import { CANVAS_REF_MIME, serializeRef } from "./drop-routing";
 
 export function aspectOf(g: Pick<ClientGeneration, "params" | "outputType">): string {
   const ar = g.params.aspect_ratio;
@@ -41,17 +42,24 @@ function Unavailable({ className, aspect }: { className?: string; aspect?: strin
   );
 }
 
-function SafeImg({ src, alt, className, style }: { src: string; alt: string; className?: string; style?: React.CSSProperties }) {
+function SafeImg({ src, alt, className, style, draggable, onDragStart }: { src: string; alt: string; className?: string; style?: React.CSSProperties; draggable?: boolean; onDragStart?: (e: React.DragEvent<HTMLImageElement>) => void }) {
   const [failed, setFailed] = useState(false);
   // An image can fail before hydration attaches onError; check once on mount.
   const ref = useCallback((el: HTMLImageElement | null) => {
     if (el && el.complete && el.naturalWidth === 0 && el.currentSrc) setFailed(true);
   }, []);
   if (failed) return <Unavailable className={cn(className, "h-full")} aspect={style?.aspectRatio as string | undefined} />;
-  return <img ref={ref} src={src} alt={alt} loading="lazy" className={className} style={style} onError={() => setFailed(true)} />;
+  return <img ref={ref} src={src} alt={alt} loading="lazy" draggable={draggable} onDragStart={onDragStart} className={className} style={style} onError={() => setFailed(true)} />;
 }
 
-export function MediaPreview({ g, className, controls, fill }: { g: ClientGeneration; className?: string; controls?: boolean; fill?: boolean }) {
+export function MediaPreview({ g, className, controls, fill, draggable }: { g: ClientGeneration; className?: string; controls?: boolean; fill?: boolean; draggable?: boolean }) {
+  const startDrag = (o: ClientGeneration["outputs"][number], e: React.DragEvent) => {
+    if (o.kind !== "image" && o.kind !== "video" && o.kind !== "audio") return;
+    e.stopPropagation();
+    e.dataTransfer.setData(CANVAS_REF_MIME, serializeRef({ kind: o.kind, url: o.url }));
+    e.dataTransfer.setData("text/uri-list", o.url);
+    e.dataTransfer.effectAllowed = "copy";
+  };
   const visual = g.outputs.filter((o) => o.kind === "image" || o.kind === "video");
   const first = visual[0];
   if (!first) {
@@ -60,16 +68,16 @@ export function MediaPreview({ g, className, controls, fill }: { g: ClientGenera
     return <div className={cn("grid place-items-center bg-surface-2 text-fg-subtle", className)} style={{ aspectRatio: aspectOf(g) }}><FileArchive size={28} aria-hidden /></div>;
   }
   if (first.kind === "video") {
-    return <video src={first.displayUrl} className={cn("block w-full bg-black object-cover", fill && "h-full", className)} style={fill ? undefined : { aspectRatio: aspectOf(g) }} muted={!controls} loop playsInline autoPlay={!controls} controls={controls} preload="metadata" aria-label={altText(g)} />;
+    return <video src={first.displayUrl} draggable={draggable} onDragStart={draggable ? (e) => startDrag(first, e) : undefined} className={cn("block w-full bg-black object-cover", fill && "h-full", className)} style={fill ? undefined : { aspectRatio: aspectOf(g) }} muted={!controls} loop playsInline autoPlay={!controls} controls={controls} preload="metadata" aria-label={altText(g)} />;
   }
   if (visual.length > 1 && !controls) {
     return (
       <div className={cn("grid grid-cols-2 gap-0.5 bg-surface-2", fill && "h-full grid-rows-2", className)}>
-        {visual.slice(0, 4).map((o) => <SafeImg key={o.url} src={o.displayUrl} alt={altText(g)} className={cn("w-full object-cover", fill ? "h-full" : "aspect-square")} />)}
+        {visual.slice(0, 4).map((o) => <SafeImg key={o.url} src={o.displayUrl} alt={altText(g)} draggable={draggable} onDragStart={draggable ? (e) => startDrag(o, e) : undefined} className={cn("w-full object-cover", fill ? "h-full" : "aspect-square")} />)}
       </div>
     );
   }
-  return <SafeImg src={first.displayUrl} alt={altText(g)} className={cn("block w-full object-cover", fill && "h-full", className)} style={fill ? undefined : { aspectRatio: aspectOf(g) }} />;
+  return <SafeImg src={first.displayUrl} alt={altText(g)} draggable={draggable} onDragStart={draggable ? (e) => startDrag(first, e) : undefined} className={cn("block w-full object-cover", fill && "h-full", className)} style={fill ? undefined : { aspectRatio: aspectOf(g) }} />;
 }
 
 const STATUS_ICON: Record<ClientGeneration["status"], ComponentType<IconProps>> = {
@@ -116,7 +124,7 @@ function Chip({ children, tone = "neutral", title }: { children: React.ReactNode
   );
 }
 
-export function JobCard({ g, onRemix, onCancel, onOpen, onFavorite, onCollect, onRemove, tile }: { g: ClientGeneration; onRemix?: (g: ClientGeneration) => void; onCancel?: (g: ClientGeneration) => void; onOpen?: (g: ClientGeneration) => void; onFavorite?: (g: ClientGeneration) => void; onCollect?: (g: ClientGeneration) => void; onRemove?: (g: ClientGeneration) => void; tile?: boolean }) {
+export function JobCard({ g, onRemix, onCancel, onOpen, onFavorite, onCollect, onRemove, tile, draggable }: { g: ClientGeneration; onRemix?: (g: ClientGeneration) => void; onCancel?: (g: ClientGeneration) => void; onOpen?: (g: ClientGeneration) => void; onFavorite?: (g: ClientGeneration) => void; onCollect?: (g: ClientGeneration) => void; onRemove?: (g: ClientGeneration) => void; tile?: boolean; draggable?: boolean }) {
   const reduce = useReducedMotion();
   const active = g.status === "submitting" || g.status === "queued" || g.status === "in_progress";
   const done = g.status === "completed";
@@ -138,8 +146,8 @@ export function JobCard({ g, onRemix, onCancel, onOpen, onFavorite, onCollect, o
       aria-busy={active}
     >
       {showMedia ? (
-        <button type="button" className={cn("block w-full cursor-zoom-in overflow-hidden", tile && "h-full")} onClick={() => onOpen?.(g)} aria-label={`Open ${g.modelName} result`}>
-          <MediaPreview g={g} fill={tile} className="transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]" />
+        <button type="button" className={cn("block w-full overflow-hidden", draggable ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in", tile && "h-full")} onClick={() => onOpen?.(g)} aria-label={`Open ${g.modelName} result`}>
+          <MediaPreview g={g} fill={tile} draggable={draggable} className="transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]" />
         </button>
       ) : (
         <div className={cn("relative flex flex-col items-center justify-center pb-16", active && "shimmer", tile && "h-full")} style={tile ? undefined : { aspectRatio: aspectOf(g) }}>

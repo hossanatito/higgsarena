@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const dataTheme = theme === "light" || theme === "dark" ? theme : undefined;
   return (
     <html lang="en" data-theme={dataTheme} className={`${figtree.variable} ${geistMono.variable}`} suppressHydrationWarning>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh" suppressHydrationWarning>{children}</body>
     </html>
   );
 }

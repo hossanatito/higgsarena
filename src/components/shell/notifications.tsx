@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 
 type N = { id: string; title: string; body: string | null; href: string | null; readAt: string | null; createdAt: string };
 
-export function NotificationsBell({ align = "left" }: { align?: "left" | "right" }) {
+export function NotificationsBell({ align = "left", collapsed = false }: { align?: "left" | "right"; collapsed?: boolean }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<N[]>([]);
   const [unread, setUnread] = useState(0);
@@ -54,12 +54,19 @@ export function NotificationsBell({ align = "left" }: { align?: "left" | "right"
         {unread > 0 && <span className="mono absolute top-1.5 right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-fg">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (
-        <div className={cn("panel absolute z-50 mt-2 w-[min(360px,calc(100vw-24px))] overflow-hidden shadow-[var(--shadow)]", align === "left" ? "bottom-0 left-full ml-2 mb-0 lg:bottom-auto lg:top-0 lg:mt-0" : "right-0")}>
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <div
+          className={cn(
+            "panel fixed z-50 flex flex-col overflow-hidden shadow-[var(--shadow)]",
+            align === "left"
+              ? cn("bottom-3 max-h-[min(480px,calc(100dvh-24px))] w-[min(360px,calc(100vw-24px))]", collapsed ? "left-[80px]" : "left-[256px]")
+              : "top-[calc(57px+env(safe-area-inset-top)+8px)] right-3 left-3 max-h-[min(480px,calc(100dvh-80px))] sm:left-auto sm:w-[360px]",
+          )}
+        >
+          <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
             <p className="font-semibold">Notifications</p>
             {unread > 0 && <button type="button" onClick={markAll} className="text-sm text-accent-text hover:underline">Mark all read</button>}
           </div>
-          <ul className="max-h-[420px] overflow-y-auto">
+          <ul className="min-h-0 flex-1 overflow-y-auto">
             {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-fg-muted">You're all caught up.</li>}
             {items.map((n) => (
               <li key={n.id} className="border-b border-border last:border-0">

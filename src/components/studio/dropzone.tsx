@@ -4,7 +4,7 @@ import { FilmStrip, ImageSquare, Plus, SpeakerHigh, X } from "@phosphor-icons/re
 import { ACCEPT_BY_KIND } from "@/lib/uploads";
 import { cn } from "@/lib/cn";
 import { uploadFile } from "./upload";
-import { DropRegistry } from "./drop-routing";
+import { CANVAS_REF_MIME, DropRegistry, parseRef } from "./drop-routing";
 
 type Item = { url?: string; preview?: string; progress?: number; error?: string; name: string; key: string };
 
@@ -59,9 +59,27 @@ export function Dropzone({ id, kind, label, value, onChange, maxItems, maxMb, ke
   useEffect(() => registry?.register(id, { add: (files) => latestAdd.current(files) }), [registry, id]);
 
   const onDrop = (e: DragEvent) => {
+    setOver(false);
+    if (e.dataTransfer.types.includes(CANVAS_REF_MIME)) {
+      const ref = parseRef(e.dataTransfer.getData(CANVAS_REF_MIME));
+      if (!ref || ref.kind !== media) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setError(null);
+      if (multiple) {
+        if (urls.includes(ref.url)) return;
+        if (room <= 0) {
+          setError(`You can add up to ${limit} file${limit === 1 ? "" : "s"} here.`);
+          return;
+        }
+        onChange([...urls, ref.url].slice(0, limit));
+      } else {
+        onChange(ref.url);
+      }
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
-    setOver(false);
     void add([...e.dataTransfer.files]);
   };
   const remove = (u: string) => onChange(multiple ? urls.filter((x) => x !== u) : undefined);

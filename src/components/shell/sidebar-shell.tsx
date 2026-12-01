@@ -37,7 +37,7 @@ export function SidebarShell({ isAdmin, isOwner, pending, initialCollapsed, user
               </span>
             )}
           </Link>
-          <NotificationsBell />
+          <NotificationsBell collapsed={collapsed} />
           <ThemeToggle />
         </div>
       )}

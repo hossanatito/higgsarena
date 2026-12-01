@@ -355,7 +355,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">
               <AnimatePresence initial={false}>
                 {feed.map((g) => (
-                  <JobCard key={g.id} g={g} onRemix={remix} onCancel={cancel} onOpen={setViewing} onFavorite={favorite} onCollect={(x) => setCollecting(x.id)} tile />
+                  <JobCard key={g.id} g={g} onRemix={remix} onCancel={cancel} onOpen={setViewing} onFavorite={favorite} onCollect={(x) => setCollecting(x.id)} tile draggable />
                 ))}
               </AnimatePresence>
             </div>
@@ -393,7 +393,7 @@ export function Studio({ models, characters, initialFeed, keys, maxUploadMb, rem
                     <span className={cn("grid h-11 w-11 place-items-center rounded-full", drop.dropFields.length ? "bg-accent-soft text-accent-text" : "bg-surface-2 text-fg-subtle")}>
                       <FileArrowUp size={22} aria-hidden />
                     </span>
-                    <p className="text-[15px] font-semibold">{drop.dropFields.length ? "Drop to add as reference" : "Can't use files here"}</p>
+                    <p className="text-[15px] font-semibold">{drop.dropFields.length ? "Drop to add as reference" : "Can't use references here"}</p>
                     <p className="max-w-sm text-[13px] text-fg-muted">{drop.hint}</p>
                   </div>
                 </motion.div>

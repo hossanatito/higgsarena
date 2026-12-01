@@ -20,7 +20,9 @@ if (process.argv[1]?.includes("migrate")) {
     .then(() => console.log("Migrations applied."))
     .catch((e) => {
       console.error("Migration failed:", e instanceof Error ? e.message : e);
-      if (String(e).includes("ECONNREFUSED")) console.error("Is Postgres running? Try `pnpm db:up`.");
+      const cause = e instanceof Error && "cause" in e ? e.cause : undefined;
+      if (cause) console.error("Cause:", cause instanceof Error ? cause.message : cause);
+      if (`${e} ${cause}`.includes("ECONNREFUSED")) console.error("Is Postgres running? Try `pnpm db:up`.");
       process.exit(1);
     });
 }

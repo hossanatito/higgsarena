@@ -30,13 +30,16 @@ export function summarise(row: CredentialRow): CredentialSummary {
   };
 }
 
-/** Accepts "id:secret" or separate fields. */
+/** Accepts "id:secret" or separate fields (and strips a duplicated "id:" prefix from secret). */
 export function parseKeyPair(keyId: string, keySecret?: string): HfCredentials {
-  if (!keySecret && keyId.includes(":")) {
-    const [id, ...rest] = keyId.split(":");
+  const rawId = keyId.trim();
+  const rawSecret = (keySecret ?? "").trim();
+  if (!rawSecret && rawId.includes(":")) {
+    const [id, ...rest] = rawId.split(":");
     return { id: id!.trim(), secret: rest.join(":").trim() };
   }
-  return { id: keyId.trim(), secret: (keySecret ?? "").trim() };
+  const secret = rawId && rawSecret.startsWith(`${rawId}:`) ? rawSecret.slice(rawId.length + 1).trim() : rawSecret;
+  return { id: rawId, secret };
 }
 
 export async function getOrgCredentialRow(orgId: string): Promise<CredentialRow | undefined> {
@@ -51,7 +54,7 @@ export async function getOrgCredentialRow(orgId: string): Promise<CredentialRow 
       orgId,
       ownerType: "org",
       userId: null,
-      key: { id: process.env.HF_API_KEY_ID, secret: process.env.HF_API_KEY_SECRET },
+      key: parseKeyPair(process.env.HF_API_KEY_ID, process.env.HF_API_KEY_SECRET),
       webhookSecret: process.env.HF_WEBHOOK_SECRET || undefined,
     });
   }

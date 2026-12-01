@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import type { RefKind } from "@/lib/prompt-refs";
-import { frameRank, mediaOfKind, planDrop, type DropTarget } from "./drop-routing";
+import { CANVAS_REF_MIME, frameRank, mediaOfKind, parseRef, planDrop, planRefDrop, type DraggedRef, type DropTarget } from "./drop-routing";
 import { uploadFile } from "./upload";
 import type { PublicModel, Values } from "./types";
 
@@ -49,16 +49,22 @@ export function useReferenceDrop({ model, values, setValues, locked, maxMb, keyS
     return () => clearTimeout(t);
   }, [note]);
 
-  // A file dropped just outside the composer shouldn't navigate away.
+  // A file or canvas image dropped just outside the composer shouldn't navigate away.
   useEffect(() => {
     const stop = (e: globalThis.DragEvent) => {
-      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+      if (e.dataTransfer?.types.includes("Files") || e.dataTransfer?.types.includes(CANVAS_REF_MIME)) e.preventDefault();
+    };
+    const clear = () => {
+      depth.current = 0;
+      setDragging(false);
     };
     window.addEventListener("dragover", stop);
     window.addEventListener("drop", stop);
+    window.addEventListener("dragend", clear);
     return () => {
       window.removeEventListener("dragover", stop);
       window.removeEventListener("drop", stop);
+      window.removeEventListener("dragend", clear);
     };
   }, []);
 
@@ -94,34 +100,72 @@ export function useReferenceDrop({ model, values, setValues, locked, maxMb, keyS
     }
   };
 
+  const addRef = (ref: DraggedRef) => {
+    if (!model) return;
+    const plan = planRefDrop(
+      ref,
+      dropFields.map((f) => ({ name: f.name, label: f.label, kind: f.kind, maxItems: f.maxItems })),
+      values,
+      model.family,
+    );
+    if (plan.problem) {
+      setNote({ tone: "error", text: plan.problem });
+      return;
+    }
+    if (plan.duplicate) {
+      setNote({ tone: "info", text: plan.duplicate });
+      return;
+    }
+    if (!plan.field) return;
+    const spec = dropFields.find((f) => f.name === plan.field!.name)!;
+    setValues((prev) => {
+      const cur = prev[spec.name];
+      if (spec.kind.endsWith("s")) {
+        const list = Array.isArray(cur) ? cur : [];
+        if (list.includes(ref.url)) return prev;
+        return { ...prev, [spec.name]: [...list, ref.url].slice(0, limitOf(spec)) };
+      }
+      return { ...prev, [spec.name]: ref.url };
+    });
+    const onScreen = targets.current.has(`f-${spec.name}`);
+    setNote(onScreen ? null : { tone: "info", text: `Added to ${spec.label} in Settings.` });
+  };
+
+  const hasCanvasRef = (e: DragEvent) => e.dataTransfer.types.includes(CANVAS_REF_MIME);
   const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
+  const isSupported = (e: DragEvent) => hasCanvasRef(e) || hasFiles(e);
   const composerProps = {
     onDragEnter: (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+      if (!isSupported(e)) return;
       e.preventDefault();
       depth.current++;
       setDragging(true);
     },
     onDragOver: (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+      if (!isSupported(e)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = dropFields.length ? "copy" : "none";
     },
     onDragLeave: (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+      if (!isSupported(e)) return;
       depth.current = Math.max(0, depth.current - 1);
       if (depth.current === 0) setDragging(false);
     },
     onDrop: (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+      if (!isSupported(e)) return;
       e.preventDefault();
       depth.current = 0;
       setDragging(false);
+      if (hasCanvasRef(e)) {
+        const ref = parseRef(e.dataTransfer.getData(CANVAS_REF_MIME));
+        if (ref) addRef(ref);
+        return;
+      }
       addFiles([...e.dataTransfer.files]);
     },
   };
 
   const hint = dropFields.length ? `Adds to ${[...new Set(dropFields.map((f) => f.label))].slice(0, 3).join(", ")}` : `${model?.family ?? "This model"} doesn't take reference media`;
 
-  return { dropFields, registry, dragging, note, bgUploads, addFiles, roomFor, composerProps, hint };
+  return { dropFields, registry, dragging, note, bgUploads, addFiles, addRef, roomFor, composerProps, hint };
 }

@@ -3,6 +3,26 @@ import { ACCEPT_BY_KIND } from "@/lib/uploads";
 
 export type Media = "image" | "video" | "audio";
 
+export const CANVAS_REF_MIME = "application/x-higgsarena-ref";
+
+export type DraggedRef = { kind: Media; url: string };
+
+export function serializeRef(ref: DraggedRef): string {
+  return JSON.stringify(ref);
+}
+
+export function parseRef(raw: string): DraggedRef | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { kind?: unknown; url?: unknown };
+    if (parsed.kind !== "image" && parsed.kind !== "video" && parsed.kind !== "audio") return null;
+    if (typeof parsed.url !== "string" || !/^https?:\/\//i.test(parsed.url)) return null;
+    return { kind: parsed.kind, url: parsed.url };
+  } catch {
+    return null;
+  }
+}
+
 /** Field kinds that take uploaded files: image, images, video, videos, audio, audios. */
 export function mediaOfKind(kind: string): Media | null {
   if (kind === "image" || kind === "images") return "image";
@@ -69,6 +89,40 @@ export function planDrop<F extends { type: string; name: string }>(files: F[], f
     problems.push(takes ? `No room for ${leftover[media] === 1 ? `one more ${media === "audio" ? "audio file" : media}` : `${leftover[media]} more ${PLURAL[media]}`}. Remove one first.` : `${modelLabel} doesn't take reference ${PLURAL[media]}.`);
   }
   return { assign: fields.filter((f) => byField.has(f.name)).map((f) => ({ field: f, files: byField.get(f.name)! })), problems };
+}
+
+export type RefDropPlan = {
+  field?: DropField;
+  /** Short, plain reason if the reference could not be placed. */
+  problem?: string;
+  /** Informational note when the URL is already in the target multi-item field. */
+  duplicate?: string;
+};
+
+/**
+ * Decide where a dragged canvas reference URL goes. Routes to the first field
+ * of matching media type with room left, skipping multi-item fields that
+ * already contain the same URL.
+ */
+export function planRefDrop(ref: DraggedRef, fields: DropField[], values: Record<string, unknown>, modelLabel: string): RefDropPlan {
+  const matching = fields.filter((f) => mediaOfKind(f.kind) === ref.kind);
+  if (!matching.length) {
+    return { problem: `${modelLabel} doesn't take reference ${PLURAL[ref.kind]}.` };
+  }
+  let duplicateField: DropField | undefined;
+  for (const field of matching) {
+    const multiple = field.kind.endsWith("s");
+    const limit = multiple ? (field.maxItems ?? 10) : 1;
+    const cur = values[field.name];
+    const list = Array.isArray(cur) ? cur.filter((x): x is string => typeof x === "string" && !!x) : typeof cur === "string" && cur ? [cur] : [];
+    if (multiple && list.includes(ref.url)) {
+      duplicateField ??= field;
+      continue;
+    }
+    if (list.length < limit) return { field };
+  }
+  if (duplicateField) return { duplicate: `Already added to ${duplicateField.label}.` };
+  return { problem: `No room for one more ${ref.kind === "audio" ? "audio file" : ref.kind}. Remove one first.` };
 }
 
 /** Dropzones that are on screen register here so a drop on the composer shows progress in place. */
