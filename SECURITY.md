@@ -38,6 +38,15 @@ issues within 14 days.
 - **SSRF.** Output mirroring fetches only `https://` URLs and resolves DNS
   through a filter that blocks private, loopback, link-local and CGNAT ranges,
   including after redirects.
+- **Presets can't be bypassed.** Locked preset fields are applied on the
+  server for every generation, estimate and approved override, so editing a
+  request by hand doesn't change a locked value.
+- **Read-only links.** A shared collection link carries a random 192-bit
+  token; only its SHA-256 is stored, so the link is shown once. Public pages
+  show finished media only (no costs, people, request IDs or settings, and
+  prompts only if the owner allows), send `noindex` and `no-referrer`, are
+  rate limited per IP, can expire, and stop working the moment the link is
+  turned off or replaced.
 - **Accountability.** An audit log records key changes, role changes,
   restriction edits, overrides, invitations, model toggles and settings
   changes, with actor, time, IP and before/after values (secrets redacted).
@@ -55,6 +64,31 @@ issues within 14 days.
 - [ ] The Higgsfield webhook signing secret (`whsec_…`) is saved in Admin → API keys
 - [ ] Nightly backups are running and you have tested a restore
 - [ ] You know how to rotate `ENCRYPTION_KEY` (README → Key rotation)
+
+## Reviews
+
+- **Internal review, November 2026.** We went through authentication and
+  session handling, role checks on every admin action and API route,
+  organization scoping of every query, key encryption and redaction,
+  webhook verification, SSRF filtering, upload limits, CSP and headers,
+  preset lock enforcement and the public collection pages. `pnpm
+  check:secrets` crawls the app as each role and fails if a secret appears
+  in any response. Findings were fixed before release.
+- **Code review, November 2026.** A second pass over every API route and
+  Server Action. Fixes: the Higgsfield client now refuses any URL off the
+  API host and never follows redirects (a crafted model endpoint could
+  otherwise have sent the organization key elsewhere); every Server Action
+  validates its arguments at runtime; the webhook receiver rejects unsigned
+  and oversized bodies before reading them, returns 500 (so Higgsfield
+  retries) if a delivery can't be recorded, and replies before running
+  alerts, emails and mirroring; one shared check for every redirect
+  parameter. Verified live: forged, replayed, tampered, unsigned and
+  oversized deliveries are rejected; a valid delivery completes the job and
+  a retry of it is ignored.
+- **External review.** HiggsArena has not had an independent third-party
+  audit yet. If you deploy it for a large team or sensitive work, we
+  recommend one. Reports from such reviews are welcome through the process
+  above.
 
 ## Supported versions
 

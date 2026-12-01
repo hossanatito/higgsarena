@@ -5,6 +5,7 @@ import { enabledSocialProviders } from "@/lib/auth";
 import { SignInForm } from "@/components/auth/forms";
 import { SocialButtons } from "@/components/auth/social-buttons";
 import { Notice } from "@/components/ui";
+import { safeNext } from "@/lib/safe-next";
 
 export const metadata = { title: "Sign in" };
 
@@ -13,9 +14,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const ctx = await getContext();
   if (ctx.state === "ok") redirect("/studio");
   const social = enabledSocialProviders();
-  const next = sp.next?.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/studio";
+  const next = safeNext(sp.next);
   return (
-    <div className="panel p-6 sm:p-8">
+    <div className="auth-card">
       <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
       <p className="mt-1 mb-6 text-[15px] text-fg-muted">Welcome back to the studio.</p>
       {sp.reset && <div className="mb-4"><Notice tone="ok">Password updated. Sign in with your new password.</Notice></div>}

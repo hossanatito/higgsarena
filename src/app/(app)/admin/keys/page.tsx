@@ -21,7 +21,7 @@ export default async function KeysPage() {
           <h2 className="font-semibold">Organization key</h2>
           {cred ? (
             <div className="mt-4 grid gap-3">
-              <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-border px-4 py-3">
+              <div className="flex flex-wrap items-center gap-3 rounded-[12px] bg-surface-2 px-4 py-3">
                 <span className="mono text-sm">{cred.keyHint}</span>
                 {cred.lastError ? <Badge tone="danger">Problem</Badge> : cred.lastVerifiedAt ? <Badge tone="ok">Verified {relativeTime(cred.lastVerifiedAt)}</Badge> : <Badge>Not tested yet</Badge>}
                 <span className="text-[12px] text-fg-subtle">Last used {cred.lastUsedAt ? dateTime(cred.lastUsedAt) : "never"} · updated {dateTime(cred.updatedAt)}</span>
@@ -29,7 +29,7 @@ export default async function KeysPage() {
               {cred.lastError && <Notice tone="danger" title="Higgsfield reported a problem">{cred.lastError}</Notice>}
               <div className="flex flex-wrap gap-2">
                 <ActionButton run={testOrgKey} size="md">Test key</ActionButton>
-                <ActionButton run={() => removeOrgKey("key")} variant="danger" size="md" confirm="Remove the key? Generation stops until a new one is added.">Remove</ActionButton>
+                <ActionButton run={async () => { "use server"; return removeOrgKey("key"); }} variant="danger" size="md" confirm="Remove the key? Generation stops until a new one is added.">Remove</ActionButton>
               </div>
             </div>
           ) : (
@@ -53,7 +53,7 @@ export default async function KeysPage() {
           </dl>
           <p className="mt-3 text-[13px] text-fg-muted">Find the secret in Higgsfield Console → Settings → Webhook signing secret. It starts with <code>whsec_</code>.</p>
           <div className="mt-4">
-            <ActionForm action={saveOrgKey} submitLabel="Save signing secret" resetOnSuccess footer={cred?.webhookSecretHint ? <ActionButton run={() => removeOrgKey("webhook")} variant="ghost" size="md" confirm="Remove the secret?">Remove secret</ActionButton> : undefined}>
+            <ActionForm action={saveOrgKey} submitLabel="Save signing secret" resetOnSuccess footer={cred?.webhookSecretHint ? <ActionButton run={async () => { "use server"; return removeOrgKey("webhook"); }} variant="ghost" size="md" confirm="Remove the secret?">Remove secret</ActionButton> : undefined}>
               <Field label="Webhook signing secret" htmlFor="k-wh"><Input id="k-wh" name="webhookSecret" type="password" className="mono" placeholder="whsec_…" autoComplete="off" spellCheck={false} /></Field>
             </ActionForm>
           </div>

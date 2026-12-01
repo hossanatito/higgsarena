@@ -77,7 +77,13 @@ export class HiggsfieldClient {
   }
 
   private async request<T>(path: string, opts: RequestOptions = {}): Promise<{ data: T; correlationId?: string; status: number }> {
-    const url = new URL(path.replace(/^\//, ""), this.baseUrl.endsWith("/") ? this.baseUrl : this.baseUrl + "/");
+    const base = new URL(this.baseUrl.endsWith("/") ? this.baseUrl : this.baseUrl + "/");
+    const url = new URL(path.replace(/^\/+/, ""), base);
+    // The key goes in the Authorization header, so never let a path (for
+    // example a model endpoint from the database) point anywhere else.
+    if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) {
+      throw new HiggsfieldError({ status: 0, code: "bad_request", detail: "Refused to send a request outside the Higgsfield API." });
+    }
     for (const [k, v] of Object.entries(opts.query ?? {})) url.searchParams.set(k, v);
     const attempts = opts.attempts ?? 3;
     let lastError: HiggsfieldError | undefined;
@@ -86,6 +92,8 @@ export class HiggsfieldClient {
       try {
         res = await fetch(url, {
           method: opts.method ?? "GET",
+          // API calls never redirect; refusing keeps credentials on this host.
+          redirect: "error",
           headers: {
             Authorization: `Key ${this.creds.id}:${this.creds.secret}`,
             Accept: "application/json",

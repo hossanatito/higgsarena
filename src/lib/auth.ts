@@ -77,7 +77,10 @@ function createAuth() {
     },
     socialProviders,
     account: {
-      accountLinking: { enabled: true, trustedProviders: ["google", "github", "email-password"] },
+      // Google and GitHub only return verified emails. Linking into an existing
+      // account also needs that account's own email verified, which blocks
+      // "pre-registration" takeovers (pinned so an upgrade can't flip it).
+      accountLinking: { enabled: true, trustedProviders: ["google", "github"], requireLocalEmailVerified: true, allowDifferentEmails: false },
     },
     session: {
       expiresIn: 60 * 60 * 24 * 7,

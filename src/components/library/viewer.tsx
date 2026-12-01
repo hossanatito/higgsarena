@@ -1,13 +1,14 @@
 "use client";
 import { useState } from "react";
-import { ArrowsClockwise, Copy, DownloadSimple, Heart, Trash, X, Check, ArrowSquareOut } from "@phosphor-icons/react";
+import { ArrowsClockwise, FolderSimplePlus, Copy, DownloadSimple, Heart, Trash, X, Check, ArrowSquareOut } from "@phosphor-icons/react";
 import { Dialog } from "@/components/dialog";
 import { Badge, Button } from "@/components/ui";
 import { dateTime, expiryLabel, usd } from "@/lib/format";
 import { MediaPreview, STATUS, altText } from "@/components/studio/job-card";
 import type { ClientGeneration } from "@/components/studio/types";
+import { ModelTile } from "@/components/studio/model-mark";
 
-export function Viewer({ g, onClose, onRemix, onFavorite, onDelete, owner }: { g: ClientGeneration | null; onClose: () => void; onRemix?: (g: ClientGeneration) => void; onFavorite?: (g: ClientGeneration) => void; onDelete?: (g: ClientGeneration) => Promise<void>; owner?: string }) {
+export function Viewer({ g, onClose, onRemix, onFavorite, onDelete, onCollect, owner }: { g: ClientGeneration | null; onClose: () => void; onRemix?: (g: ClientGeneration) => void; onFavorite?: (g: ClientGeneration) => void; onDelete?: (g: ClientGeneration) => Promise<void>; onCollect?: (g: ClientGeneration) => void; owner?: string }) {
   const [copied, setCopied] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -35,9 +36,12 @@ export function Viewer({ g, onClose, onRemix, onFavorite, onDelete, owner }: { g
         </div>
         <aside className="flex flex-col gap-5 overflow-y-auto border-l border-border p-5">
           <div className="flex items-start justify-between gap-3">
-            <div>
+            <div className="flex min-w-0 items-start gap-3">
+              <ModelTile m={{ slug: g.modelSlug, name: g.modelName, outputType: g.outputType }} size={36} className="mt-0.5 rounded-[10px]" />
+              <div className="min-w-0">
               <p className="font-semibold">{g.modelName}</p>
               <p className="text-[13px] text-fg-subtle">{dateTime(g.createdAt)}{owner ? ` · ${owner}` : ""}</p>
+              </div>
             </div>
             <button type="button" onClick={onClose} aria-label="Close viewer" className="hidden h-11 w-11 place-items-center rounded-full text-fg-muted hover:bg-surface-2 hover:text-fg lg:grid">
               <X size={20} aria-hidden />
@@ -92,6 +96,7 @@ export function Viewer({ g, onClose, onRemix, onFavorite, onDelete, owner }: { g
               </a>
             )}
             {onRemix && <Button onClick={() => onRemix(g)}><ArrowsClockwise size={18} aria-hidden /> Remix</Button>}
+            {onCollect && <Button onClick={() => onCollect(g)}><FolderSimplePlus size={18} aria-hidden /> Collect</Button>}
             {onFavorite && (
               <Button onClick={() => onFavorite(g)} aria-pressed={g.favorite}>
                 <Heart size={18} weight={g.favorite ? "fill" : "regular"} className={g.favorite ? "text-accent-text" : ""} aria-hidden /> {g.favorite ? "Favourited" : "Favourite"}

@@ -20,6 +20,7 @@ import type { FieldSpec } from "@/lib/catalog/types";
 import { decideOverride } from "@/lib/generations/overrides";
 import { getSetting, saveSetting } from "@/lib/settings";
 import { storageClient, testStorage } from "@/lib/storage/s3";
+import { A, validArgs } from "@/lib/action-args";
 
 export type ActionResult = { ok: boolean; message: string; data?: Record<string, unknown> };
 
@@ -43,6 +44,7 @@ function revalidate(...paths: string[]) {
 /* ------------------------------------------------------------------ */
 
 export async function setModelFlag(slug: string, flag: "enabled" | "featured", value: boolean): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.id, z.enum(["enabled", "featured"]), A.bool]), [slug, flag, value])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const [before] = await db.select().from(model).where(eq(model.slug, slug));
   if (!before) return fail("Model not found.");
@@ -167,6 +169,7 @@ export async function inviteMember(_: ActionResult | null, f: FormData): Promise
 }
 
 export async function resendInvite(id: string): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.id]), [id])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const [inv] = await db.select().from(invitation).where(and(eq(invitation.id, id), eq(invitation.organizationId, ctx.org.id)));
   if (!inv || inv.acceptedAt || inv.revokedAt) return fail("That invitation can't be resent.");
@@ -180,6 +183,7 @@ export async function resendInvite(id: string): Promise<ActionResult> {
 }
 
 export async function revokeInvite(id: string): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.id]), [id])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const [inv] = await db.update(invitation).set({ revokedAt: new Date() }).where(and(eq(invitation.id, id), eq(invitation.organizationId, ctx.org.id), isNull(invitation.acceptedAt))).returning();
   if (!inv) return fail("Invitation not found.");
@@ -198,6 +202,7 @@ async function ownerCount(orgId: string) {
 }
 
 export async function changeRole(memberId: string, role: Role): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.id, z.enum(["member", "admin", "owner"])]), [memberId, role])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const m = await targetMember(ctx, memberId);
   if (!m) return fail("Member not found.");
@@ -212,6 +217,7 @@ export async function changeRole(memberId: string, role: Role): Promise<ActionRe
 }
 
 export async function transferOwnership(memberId: string): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.id]), [memberId])) return { ok: false, message: "Invalid request." };
   const ctx = await admin("owner");
   const m = await targetMember(ctx, memberId);
   if (!m || m.suspendedAt) return fail("Pick an active member.");
@@ -226,6 +232,7 @@ export async function transferOwnership(memberId: string): Promise<ActionResult>
 }
 
 export async function setSuspended(memberId: string, suspended: boolean): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.id, A.bool]), [memberId, suspended])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const m = await targetMember(ctx, memberId);
   if (!m) return fail("Member not found.");
@@ -242,6 +249,7 @@ export async function setSuspended(memberId: string, suspended: boolean): Promis
 }
 
 export async function removeMember(memberId: string): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.id]), [memberId])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const m = await targetMember(ctx, memberId);
   if (!m) return fail("Member not found.");
@@ -272,6 +280,7 @@ export async function createTeam(_: ActionResult | null, f: FormData): Promise<A
 }
 
 export async function updateTeam(teamId: string, patch: { name?: string; sharedLibrary?: boolean }): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.id, z.object({ name: A.text(200).optional(), sharedLibrary: A.bool.optional() }).strict()]), [teamId, patch])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const [before] = await db.select().from(team).where(and(eq(team.id, teamId), eq(team.organizationId, ctx.org.id)));
   if (!before) return fail("Team not found.");
@@ -283,6 +292,7 @@ export async function updateTeam(teamId: string, patch: { name?: string; sharedL
 }
 
 export async function deleteTeam(teamId: string): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.id]), [teamId])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const [t] = await db.delete(team).where(and(eq(team.id, teamId), eq(team.organizationId, ctx.org.id))).returning();
   if (!t) return fail("Team not found.");
@@ -293,6 +303,7 @@ export async function deleteTeam(teamId: string): Promise<ActionResult> {
 }
 
 export async function setTeamMember(teamId: string, memberId: string, add: boolean): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.id, A.id, A.bool]), [teamId, memberId, add])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const [t] = await db.select().from(team).where(and(eq(team.id, teamId), eq(team.organizationId, ctx.org.id)));
   const m = await targetMember(ctx, memberId);
@@ -364,6 +375,7 @@ export async function savePolicy(_: ActionResult | null, f: FormData): Promise<A
 }
 
 export async function clearPolicy(scope: "team" | "member", scopeId: string): Promise<ActionResult> {
+  if (!validArgs(z.tuple([z.enum(["team", "member"]), A.id]), [scope, scopeId])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const [before] = await db.delete(policy).where(and(eq(policy.organizationId, ctx.org.id), eq(policy.scope, scope), eq(policy.scopeId, scopeId))).returning();
   if (before) await audit(actorOf(ctx), "restriction.clear", { type: `policy:${scope}`, id: scopeId }, { monthlyBudgetUsd: before.monthlyBudgetUsd, paused: before.paused }, null);
@@ -376,6 +388,7 @@ export async function clearPolicy(scope: "team" | "member", scopeId: string): Pr
 /* ------------------------------------------------------------------ */
 
 export async function decideOverrideAction(id: string, decision: "approve" | "decline", note?: string): Promise<ActionResult> {
+  if (!validArgs(z.tuple([A.id, z.enum(["approve", "decline"]), A.text(500).optional()]), [id, decision, note])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const r = await decideOverride(ctx, id, decision, note);
   revalidate("/admin/overrides", "/admin");
@@ -429,6 +442,7 @@ export async function testOrgKey(): Promise<ActionResult> {
 }
 
 export async function removeOrgKey(what: "key" | "webhook"): Promise<ActionResult> {
+  if (!validArgs(z.tuple([z.enum(["key", "webhook"])]), [what])) return { ok: false, message: "Invalid request." };
   const ctx = await admin();
   const row = await getOrgCredentialRow(ctx.org.id);
   if (!row) return fail("Nothing to remove.");
@@ -504,6 +518,7 @@ export async function saveEmailSettings(_: ActionResult | null, f: FormData): Pr
 }
 
 export async function sendTestEmail(which: "primary" | "resend" | "brevo"): Promise<ActionResult> {
+  if (!validArgs(z.tuple([z.enum(["primary", "resend", "brevo"])]), [which])) return { ok: false, message: "Invalid request." };
   const ctx = await admin("owner");
   const rl = await hitRateLimit(`testmail:${ctx.user.id}`, LIMITS.email.limit, LIMITS.email.window);
   if (!rl.ok) return fail("Too many test emails. Wait a few minutes.");

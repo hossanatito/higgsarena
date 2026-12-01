@@ -68,4 +68,3 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   character: "Characters",
 };
 
-export const UPLOAD_KINDS: FieldKind[] = ["image", "images", "video", "videos", "audio", "audios"];

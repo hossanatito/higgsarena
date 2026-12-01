@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gt, isNull, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { appRateLimit, generation, webhookEvent } from "@/lib/db/schema";
+import { appRateLimit, generation, rateLimit, webhookEvent } from "@/lib/db/schema";
 import { getOrg } from "@/lib/org";
 import { pendingCharacters, refreshCharacters } from "./characters";
 import { mirrorGeneration } from "./mirror";
@@ -53,5 +53,7 @@ export async function runSweep(): Promise<SweepReport> {
   // Housekeeping for dedupe and rate-limit tables.
   await db.delete(webhookEvent).where(lt(webhookEvent.receivedAt, new Date(Date.now() - 3 * 24 * 3600 * 1000)));
   await db.delete(appRateLimit).where(lt(appRateLimit.windowStart, new Date(Date.now() - 24 * 3600 * 1000)));
+  // Better Auth's own rate-limit rows (last_request is epoch milliseconds).
+  await db.delete(rateLimit).where(lt(rateLimit.lastRequest, Date.now() - 24 * 3600 * 1000));
   return report;
 }

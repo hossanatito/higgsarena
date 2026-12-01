@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { model } from "@/lib/db/schema";
@@ -77,14 +78,13 @@ export async function syncCatalog(): Promise<{ added: string[]; updated: string[
   return { added, updated, skipped };
 }
 
-export async function listModels(): Promise<ModelRow[]> {
-  return db.select().from(model).orderBy(asc(model.sortOrder), asc(model.name));
-}
+/** Memoized per request (several components on one page read the catalog). */
+export const listModels = cache(async (): Promise<ModelRow[]> => db.select().from(model).orderBy(asc(model.sortOrder), asc(model.name)));
 
-export async function getModel(slug: string): Promise<ModelRow | undefined> {
+export const getModel = cache(async (slug: string): Promise<ModelRow | undefined> => {
   const [row] = await db.select().from(model).where(eq(model.slug, slug));
   return row;
-}
+});
 
 /** Fields safe to send to the browser (no internal notes beyond docs text). */
 export type PublicModel = Pick<ModelRow, "slug" | "name" | "family" | "provider" | "category" | "mode" | "outputType" | "description" | "notes" | "fields" | "docsUrl" | "featured" | "verified" | "sortOrder"> & { workflow: string };

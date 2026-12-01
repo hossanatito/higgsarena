@@ -17,7 +17,7 @@ function render({ heading, paragraphs, action, footnote }: Block, subject: strin
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0b0d;padding:32px 16px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#141417;border:1px solid #26262b;border-radius:16px">
 <tr><td style="padding:28px 28px 8px">
-<div style="font-size:15px;font-weight:700;letter-spacing:-0.01em;color:#fafafa"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#c6f432;margin-right:8px;vertical-align:middle"></span>HiggsArena</div>
+<div style="font-size:15px;font-weight:600;letter-spacing:-0.02em;color:#fafafa"><span style="display:inline-block;width:22px;height:22px;border-radius:6px;background:#141417;border:1px solid #2a2a31;margin-right:9px;vertical-align:middle;text-align:center;line-height:22px;font-size:0"><span style="display:inline-block;width:2px;height:11px;border-radius:2px;background:#f4f4f5;vertical-align:middle"></span><span style="display:inline-block;width:4px;height:2px;border-radius:2px;background:#c6f432;vertical-align:middle;margin:0 1px"></span><span style="display:inline-block;width:2px;height:11px;border-radius:2px;background:#f4f4f5;vertical-align:middle"></span></span>HiggsArena</div>
 </td></tr>
 <tr><td style="padding:12px 28px 4px"><h1 style="margin:0;font-size:22px;line-height:1.3;color:#fafafa;font-weight:700">${esc(heading)}</h1></td></tr>
 <tr><td style="padding:8px 28px 4px;font-size:15px;line-height:1.6;color:#c9c9cf">

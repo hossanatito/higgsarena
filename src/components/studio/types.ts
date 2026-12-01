@@ -10,5 +10,4 @@ export type KeyOptions = { org: boolean; personal: boolean; personalAllowed: boo
 
 export type Values = Record<string, unknown>;
 
-export const ACTIVE = ["submitting", "queued", "in_progress"] as const;
-export const isActive = (s: string) => (ACTIVE as readonly string[]).includes(s);
+export { isActive } from "@/lib/generations/status";

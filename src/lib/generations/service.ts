@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { and, eq, inArray, isNull, lte, notInArray, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { apiCredential, generation, member, teamMember, user, type BlockReason, type OutputFile } from "@/lib/db/schema";
@@ -25,6 +26,10 @@ import type { Ctx } from "@/lib/session";
 import { notifyAdmins, once } from "@/lib/notifications";
 import { templates } from "@/lib/email/templates";
 import { afterFinish } from "./after-finish";
+import { usablePreset } from "@/lib/presets/repo";
+import { applyPresetLocks, missingVariables, promptLocked } from "@/lib/presets/core";
+import { missingTags, promptTexts, refSlots, wireParams } from "@/lib/prompt-refs";
+import { ACTIVE_STATUSES } from "@/lib/generations/status";
 
 export type Generation = typeof generation.$inferSelect;
 export type KeySource = "org" | "personal";
@@ -36,6 +41,15 @@ export type Prepared = {
   keySource: KeySource;
   estimateUsd: number | null;
   costUnknown: boolean;
+  presetId: string | null;
+};
+
+export type GenerateInput = {
+  modelSlug: string;
+  params: Record<string, unknown>;
+  keySource?: KeySource;
+  presetId?: string;
+  presetVars?: Record<string, string>;
 };
 
 export type PrepareResult =
@@ -65,18 +79,38 @@ export async function resolveCredential(ctx: Pick<Ctx, "org" | "user">, wanted?:
  */
 export async function prepareGeneration(
   ctx: Ctx,
-  input: { modelSlug: string; params: Record<string, unknown>; keySource?: KeySource },
+  input: GenerateInput,
   opts: { skipBudget?: boolean; skipEstimate?: boolean } = {},
 ): Promise<PrepareResult> {
   const model = await getModel(input.modelSlug);
   if (!model || !model.enabled || model.category === "character") {
     return { ok: false, kind: "unavailable", message: "That model is not available. An admin may have turned it off." };
   }
-  const validated = validateParams(model.fields, input.params ?? {}, { allowHttpOrigin: insecureMediaOrigin() });
+  // Brand presets: locked settings are re-applied here, so the browser can't override them.
+  let rawParams = input.params ?? {};
+  let presetId: string | null = null;
+  if (input.presetId) {
+    const p = await usablePreset(ctx, input.presetId);
+    if (!p) return { ok: false, kind: "unavailable", message: "That preset is no longer available to you." };
+    if (p.modelSlug !== model.slug) return { ok: false, kind: "invalid", errors: {}, message: `The ${p.name} preset is for a different model.` };
+    if (promptLocked(p) && missingVariables(p.promptTemplate, input.presetVars ?? {}).length) {
+      const missing = missingVariables(p.promptTemplate, input.presetVars ?? {});
+      return { ok: false, kind: "invalid", errors: { prompt: `Fill in ${missing.join(", ")}` }, message: `Fill in ${missing.join(", ")} for the ${p.name} preset.` };
+    }
+    rawParams = applyPresetLocks(p, rawParams, input.presetVars ?? {});
+    presetId = p.id;
+  }
+  const validated = validateParams(model.fields, rawParams, { allowHttpOrigin: insecureMediaOrigin() });
   if (!validated.ok) {
     return { ok: false, kind: "invalid", errors: validated.errors, message: Object.values(validated.errors)[0] ?? "Check the highlighted fields." };
   }
   const params = validated.params;
+  // @image1-style tags must point at attached media.
+  const missing = missingTags(promptTexts(params), refSlots(model.fields, params));
+  if (missing.length) {
+    const msg = `${missing.join(", ")} ${missing.length === 1 ? "isn't" : "aren't"} attached. Add the media or remove the tag.`;
+    return { ok: false, kind: "invalid", errors: { prompt: msg }, message: msg };
+  }
   const eff = await effectiveFor(ctx);
   const usage = await usageFor(ctx);
   const restricted = checkRestrictions(eff, { modelSlug: model.slug, modelName: model.family, outputType: model.outputType, params }, usage);
@@ -89,7 +123,7 @@ export async function prepareGeneration(
   let costUnknown = false;
   if (!opts.skipEstimate) {
     try {
-      estimateUsd = Number(await clientFor(cred.row).estimate(model.endpoint, params));
+      estimateUsd = Number(await clientFor(cred.row).estimate(model.endpoint, wireParams(model.endpoint, params)));
     } catch (e) {
       if (e instanceof HiggsfieldError && (e.code === "bad_request" || e.code === "validation")) {
         return { ok: false, kind: "invalid", errors: {}, message: e.message };
@@ -111,7 +145,7 @@ export async function prepareGeneration(
       if (blocked) return { ok: false, kind: "blocked", reason: blocked, estimateUsd, overridable: true };
     }
   }
-  return { ok: true, prepared: { model, params, credential: cred.row, keySource: cred.source, estimateUsd, costUnknown }, remainingUsd };
+  return { ok: true, prepared: { model, params, credential: cred.row, keySource: cred.source, estimateUsd, costUnknown, presetId }, remainingUsd };
 }
 
 async function handleKeyError(orgId: string, cred: CredentialRow, e: unknown) {
@@ -159,6 +193,7 @@ export async function submitGeneration(ctx: Ctx, p: Prepared, opts: { overrideId
       keySource: p.keySource,
       credentialId: p.credential.id,
       overrideId: opts.overrideId ?? null,
+      presetId: p.presetId,
     })
     .returning();
   return sendToHiggsfield(row!, p.credential, p.model, ctx);
@@ -170,7 +205,7 @@ export async function sendToHiggsfield(row: Generation, cred: CredentialRow, mod
   const webhookUrl = await webhookUrlFor(ctx, cred);
   try {
     const res = await submitSemaphore(ctx.org.settings.submitConcurrency).run(() =>
-      client.submit(model.endpoint, row.params, {
+      client.submit(model.endpoint, wireParams(model.endpoint, row.params), {
         idempotencyKey: row.idempotencyKey,
         webhookUrl,
         expiresAfterSeconds: ctx.org.settings.retentionSeconds ?? undefined,
@@ -292,7 +327,14 @@ export async function finalizeGeneration(requestId: string, result: Pick<StatusR
     .where(and(eq(generation.id, current.id), notInArray(generation.status, ["completed", "failed", "nsfw", "canceled", "error"])))
     .returning();
   if (!updated) return (await db.select().from(generation).where(eq(generation.id, current.id)))[0];
-  await afterFinish(updated).catch((e) => console.error("[generation] after-finish failed", e));
+  // Alerts, emails and mirroring run after the response, so a webhook is
+  // acknowledged well inside Higgsfield's 10-second window.
+  const followUp = () => afterFinish(updated).catch((e) => console.error("[generation] after-finish failed", e));
+  try {
+    after(followUp);
+  } catch {
+    void followUp(); // outside a request (scripts, the sweep's own context)
+  }
   return updated;
 }
 
@@ -331,7 +373,7 @@ export async function dueGenerations(limit = 50): Promise<Generation[]> {
   return db
     .select()
     .from(generation)
-    .where(and(inArray(generation.status, ["submitting", "queued", "in_progress"]), or(isNull(generation.nextPollAt), lte(generation.nextPollAt, new Date()))))
+    .where(and(inArray(generation.status, [...ACTIVE_STATUSES]), or(isNull(generation.nextPollAt), lte(generation.nextPollAt, new Date()))))
     .orderBy(generation.nextPollAt)
     .limit(limit);
 }

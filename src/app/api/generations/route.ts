@@ -15,13 +15,15 @@ const Body = z.object({
   modelSlug: z.string().min(1).max(120),
   params: z.record(z.string(), z.unknown()).default({}),
   keySource: z.enum(["org", "personal"]).optional(),
+  presetId: z.string().max(64).optional(),
+  presetVars: z.record(z.string().max(40), z.string().max(500)).optional(),
 });
 
 /** Feed: the caller's recent jobs. With ?ids= it refreshes those jobs (polling Higgsfield when due). */
 export const GET = route(async (req) => {
   const ctx = await apiContext();
   const url = new URL(req.url);
-  const ids = url.searchParams.get("ids")?.split(",").filter(Boolean).slice(0, 30);
+  const ids = url.searchParams.get("ids")?.split(",").filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 30);
   let rows = await db
     .select()
     .from(generation)
